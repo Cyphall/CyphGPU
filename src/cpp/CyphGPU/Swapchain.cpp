@@ -22,7 +22,8 @@ cgpu::SwapchainPtr cgpu::Swapchain::create(const DeviceSessionPtr& device_sessio
 cgpu::Swapchain::Swapchain(PrivateKey, const DeviceSessionPtr& device_session, const SurfacePtr& surface, Desc&& desc):
 	m_device_session{device_session},
 	m_surface{surface},
-	m_desc{std::move(desc)}
+	m_desc{std::move(desc)},
+	m_queue{*m_device_session->tryGetQueue(Queue::Type::eGraphics)}
 {
 	assert(
 		m_device_session->getDevice()->getCapabilities() & Device::Capability::eSwapchain &&
@@ -263,7 +264,7 @@ void cgpu::Swapchain::createLayoutChangeObjects()
 	{
 		vk::CommandPoolCreateInfo info;
 		info.flags = {};
-		info.queueFamilyIndex = m_device_session->getGraphicsQueue()->getFamily();
+		info.queueFamilyIndex = m_queue->getFamily();
 
 		m_layout_change_cmdpool = m_device_session->getHandle().createCommandPool(info, nullptr, m_device_session->getDispatcher());
 	}
@@ -380,7 +381,7 @@ void cgpu::Swapchain::performPresent()
 		{
 			ZoneScopedN("Timeline -> Binary + layout change");
 
-			m_device_session->getGraphicsQueue()->timelineToBinary(
+			m_queue->timelineToBinary(
 				shared_from_this(),
 				image_data.image->getReadSignals().keys(),
 				image_data.image->getReadSignals().values(),
@@ -392,7 +393,7 @@ void cgpu::Swapchain::performPresent()
 		{
 			ZoneScopedN("Present");
 
-			m_status = m_device_session->getGraphicsQueue()->swapchainPresent(
+			m_status = m_queue->swapchainPresent(
 				shared_from_this(),
 				m_acquired_image,
 				image_data.semaphore

@@ -108,6 +108,9 @@ public:
 	using DepthValue = float;
 	using StencilValue = uint32_t;
 
+	[[nodiscard]]
+	const QueuePtr& getQueue() const;
+
 	// ----- Commands -----
 
 	struct DebugBarrierParams

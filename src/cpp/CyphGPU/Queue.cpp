@@ -11,9 +11,10 @@
 #include <ranges>
 #include <tracy/Tracy.hpp>
 
-cgpu::Queue::Queue(PrivateKey, DeviceSession& device_session, vk::Queue queue, uint32_t family, vk::QueueFlags caps, std::string_view name):
+cgpu::Queue::Queue(PrivateKey, DeviceSession& device_session, vk::Queue queue, Type type, uint32_t family, vk::QueueFlags caps, std::string_view name):
 	m_device_session{&device_session},
 	m_handle{queue},
+	m_type{type},
 	m_family{family},
 	m_caps{caps}
 {

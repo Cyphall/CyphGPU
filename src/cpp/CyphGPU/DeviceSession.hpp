@@ -6,6 +6,7 @@
 #include <CyphGPU/fwd.hpp>
 #include <CyphGPU/MemoryType.hpp>
 #include <CyphGPU/PreRasterizationShaderState.hpp>
+#include <CyphGPU/Queue.hpp>
 #include <CyphGPU/Sampler.hpp>
 #include <CyphGPU/VertexInputState.hpp>
 
@@ -63,14 +64,10 @@ public:
 	[[nodiscard]]
 	const vk::Device& getHandle();
 
+	/// Graphics queue is always valid.
+	/// Async compute and async transfer queues may not exist.
 	[[nodiscard]]
-	QueuePtr getGraphicsQueue() const;
-
-	[[nodiscard]]
-	QueuePtr getAsyncComputeQueue() const;
-
-	[[nodiscard]]
-	QueuePtr getAsyncTransferQueue() const;
+	std::optional<QueuePtr> tryGetQueue(Queue::Type type) const;
 
 	/// Must be called when trying to destroy this DeviceSession due to
 	/// unavoidable device->queue->payload_objects->device cyclic dependencies.
@@ -160,9 +157,7 @@ private:
 
 	std::vector<uint32_t> m_active_queue_families{};
 
-	std::shared_ptr<Queue> m_graphics_queue{};
-	std::shared_ptr<Queue> m_async_compute_queue{};
-	std::shared_ptr<Queue> m_async_transfer_queue{};
+	mutable std::array<std::optional<Queue>, magic_enum::enum_count<Queue::Type>()> m_queues{};
 
 	VmaAllocator m_allocator{};
 

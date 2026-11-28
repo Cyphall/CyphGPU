@@ -941,6 +941,11 @@ void cgpu::CommandRecorder::makeImmutableAfterSubmit(const ResourcePtr& resource
 
 // NOLINTBEGIN(*-rvalue-reference-param-not-moved)
 
+const cgpu::QueuePtr& cgpu::CommandRecorder::getQueue() const
+{
+	return m_queue;
+}
+
 void cgpu::CommandRecorder::debugBarrier(DebugBarrierParams&& params)
 {
 	COMMAND_PROLOGUE(

@@ -79,7 +79,7 @@ void ImGui_ImplCyphGPU_CreateTexture(ImTextureData& texture)
 			.format = format,
 			.extent = {texture.Width, texture.Height, 1},
 			.usages = vk::ImageUsageFlagBits2KHR::eTransferDst |
-	                  vk::ImageUsageFlagBits2KHR::eSampled,
+			          vk::ImageUsageFlagBits2KHR::eSampled,
 		}
 	);
 
@@ -307,6 +307,8 @@ void ImGui_ImplCyphGPU_NewFrame()
 
 void ImGui_ImplCyphGPU_RenderDrawData(const ImDrawData& draw_data, cgpu::CommandRecorder& cmd_rec, const cgpu::ImagePtr& output_image)
 {
+	assert(cmd_rec.getQueue()->getType() == cgpu::Queue::Type::eGraphics);
+
 	ImGui_ImplCyphGPU_BackendData& bd = *static_cast<ImGui_ImplCyphGPU_BackendData*>(ImGui::GetIO().BackendRendererUserData);
 
 	if (draw_data.Textures != nullptr)

@@ -91,6 +91,8 @@ private:
 
 	Desc m_desc;
 
+	QueuePtr m_queue;
+
 	glm::uvec2 m_extent{};
 	uint32_t m_layers{};
 
