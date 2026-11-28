@@ -36,7 +36,7 @@ public:
 	{
 	};
 
-	static constexpr size_t MAX_QUEUE_COUNT = 4;
+	static constexpr size_t MAX_QUEUE_COUNT = 3;
 
 	[[nodiscard]]
 	static DeviceSessionPtr create(const DevicePtr& device, Desc&& desc);
@@ -65,9 +65,6 @@ public:
 
 	[[nodiscard]]
 	QueuePtr getGraphicsQueue() const;
-
-	[[nodiscard]]
-	QueuePtr getAsyncGraphicsQueue() const;
 
 	[[nodiscard]]
 	QueuePtr getAsyncComputeQueue() const;
@@ -164,7 +161,6 @@ private:
 	std::vector<uint32_t> m_active_queue_families{};
 
 	std::shared_ptr<Queue> m_graphics_queue{};
-	std::shared_ptr<Queue> m_async_graphics_queue{};
 	std::shared_ptr<Queue> m_async_compute_queue{};
 	std::shared_ptr<Queue> m_async_transfer_queue{};
 
