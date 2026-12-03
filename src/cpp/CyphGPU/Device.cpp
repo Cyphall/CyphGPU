@@ -146,7 +146,6 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 			vk::KHRExtendedFlagsExtensionName,
 			vk::KHRShaderMaximalReconvergenceExtensionName,
 			vk::KHRWorkgroupMemoryExplicitLayoutExtensionName,
-			vk::KHRShaderFmaExtensionName,
 			vk::KHRShaderRelaxedExtendedInstructionExtensionName,
 			vk::KHRShaderQuadControlExtensionName,
 			vk::EXTShaderReplicatedCompositesExtensionName,
@@ -368,13 +367,6 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 				features.workgroupMemoryExplicitLayoutScalarBlockLayout = vk::True;
 				features.workgroupMemoryExplicitLayout8BitAccess = vk::True;
 				features.workgroupMemoryExplicitLayout16BitAccess = vk::True;
-			}
-
-			{
-				auto& features = chain.get<vk::PhysicalDeviceShaderFmaFeaturesKHR>();
-				// features.shaderFmaFloat16 = vk::True;
-				features.shaderFmaFloat32 = vk::True;
-				// features.shaderFmaFloat64 = vk::True;
 			}
 
 			{
