@@ -1927,7 +1927,7 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 			attachment.level,
 			{attachment.first_layer, view_layer_count},
 			vk::ImageAspectFlagBits::eColor,
-			vk::ImageUsageFlagBits::eColorAttachment
+			vk::ImageUsageFlagBits2KHR::eColorAttachment
 		);
 		// clang-format on
 
@@ -1948,7 +1948,7 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 				attachment.resolve->level,
 				{attachment.resolve->first_layer, view_layer_count},
 				vk::ImageAspectFlagBits::eColor,
-				vk::ImageUsageFlagBits::eColorAttachment
+				vk::ImageUsageFlagBits2KHR::eColorAttachment
 			);
 			// clang-format on
 		}
@@ -2018,7 +2018,7 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 				params.depth_stencil_attachment->level,
 				{params.depth_stencil_attachment->first_layer, view_layer_count},
 				actual_aspects,
-				vk::ImageUsageFlagBits::eDepthStencilAttachment
+				vk::ImageUsageFlagBits2KHR::eDepthStencilAttachment
 			);
 			// clang-format on
 
@@ -2044,7 +2044,7 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 					params.depth_stencil_attachment->resolve->level,
 					{params.depth_stencil_attachment->resolve->first_layer, view_layer_count},
 					actual_aspects,
-					vk::ImageUsageFlagBits::eDepthStencilAttachment
+					vk::ImageUsageFlagBits2KHR::eDepthStencilAttachment
 				);
 				// clang-format on
 			}

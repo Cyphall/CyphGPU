@@ -304,7 +304,7 @@ uint32_t cgpu::Image::calcDefaultLayerCount(vk::ImageViewType type)
 	return 1;
 }
 
-vk::ImageView cgpu::Image::getAttachmentView(vk::Format format, uint32_t level, Range<uint32_t> layers, vk::ImageAspectFlags aspects, vk::ImageUsageFlagBits usage)
+vk::ImageView cgpu::Image::getAttachmentView(vk::Format format, uint32_t level, Range<uint32_t> layers, vk::ImageAspectFlags aspects, vk::ImageUsageFlagBits2KHR usage)
 {
 	AttachmentViewInfo info;
 	info.format = format;
@@ -320,7 +320,7 @@ vk::ImageView cgpu::Image::getAttachmentView(vk::Format format, uint32_t level, 
 	{
 		vk::StructureChain<
 			vk::ImageViewCreateInfo,
-			vk::ImageViewUsageCreateInfo>
+			vk::ImageViewUsage2CreateInfoKHR>
 			chain;
 
 		auto& view_info = chain.get<vk::ImageViewCreateInfo>();
@@ -335,7 +335,7 @@ vk::ImageView cgpu::Image::getAttachmentView(vk::Format format, uint32_t level, 
 		view_info.subresourceRange.baseArrayLayer = info.layers.offset;
 		view_info.subresourceRange.layerCount = info.layers.size;
 
-		auto& view_usage_info = chain.get<vk::ImageViewUsageCreateInfo>();
+		auto& view_usage_info = chain.get<vk::ImageViewUsage2CreateInfoKHR>();
 		view_usage_info.usage = usage;
 
 		m_attachment_registry.emplace_back(info, m_device_session->getHandle().createImageView(chain.get(), nullptr, m_device_session->getDispatcher()));
