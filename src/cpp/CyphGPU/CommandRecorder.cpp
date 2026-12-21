@@ -886,10 +886,8 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 	referenced_objects.reserve(m_containers->referenced_objects.size());
 	for (auto& object : m_containers->referenced_objects | std::views::keys)
 	{
-		referenced_objects.emplace_back(std::move(object));
+		referenced_objects.emplace_back(object);
 	}
-
-	m_containers->referenced_objects.clear();
 
 	Queue::Signal signal = m_queue->submit(
 		*m_bump_memory,
