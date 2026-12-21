@@ -1594,6 +1594,11 @@ void cgpu::CommandRecorder::buildTLAS(TLASParams&& params)
 		vk::QueueFlagBits::eCompute
 	)
 
+	assert(
+		params.tlas->getDesc().as_info.instance_count == (params.instance_info ? params.instance_info->data.size() : 0) &&
+		"The number of instances must match the instance count the TLAS was created with."
+	);
+
 	struct CmdCallback final : CmdCallbackBase
 	{
 		TLAS::VkStructs vk_structs;
