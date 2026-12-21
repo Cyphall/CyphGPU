@@ -161,6 +161,8 @@ void ImGui_ImplCyphGPU_UpdateTexture(cgpu::CommandRecorder& cmd_rec, ImTextureDa
 		ImGui_ImplCyphGPU_DestroyTexture(texture);
 		texture.SetStatus(ImTextureStatus_Destroyed);
 		break;
+	case ImTextureStatus_Destroyed:
+		break;
 	default:
 		std::unreachable();
 	}
