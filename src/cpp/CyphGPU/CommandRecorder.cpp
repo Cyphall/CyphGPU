@@ -1992,16 +1992,16 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 			clear_value = std::visit(
 				Overloaded{
 					[&](const glm::vec4& value) {
-						assert(!isColorFormatSINT(attachment.image->getDesc().format));
-						assert(!isColorFormatUINT(attachment.image->getDesc().format));
+						assert(!isColorFormatSINT(format));
+						assert(!isColorFormatUINT(format));
 						return vk::ClearColorValue{.float32 = {{value.r, value.g, value.b, value.a}}};
 					},
 					[&](const glm::ivec4& value) {
-						assert(isColorFormatSINT(attachment.image->getDesc().format));
+						assert(isColorFormatSINT(format));
 						return vk::ClearColorValue{.int32 = {{value.r, value.g, value.b, value.a}}};
 					},
 					[&](const glm::uvec4& value) {
-						assert(isColorFormatUINT(attachment.image->getDesc().format));
+						assert(isColorFormatUINT(format));
 						return vk::ClearColorValue{.uint32 = {{value.r, value.g, value.b, value.a}}};
 					},
 				},
