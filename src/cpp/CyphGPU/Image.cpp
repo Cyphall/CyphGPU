@@ -82,7 +82,12 @@ cgpu::SampledImageHandle cgpu::Image::getSampledDescriptorIndirect(const Sampled
 	auto it = std::ranges::find(m_sampled_registry, info, &std::pair<SampledDescriptorInfo, uint32_t>::first);
 	if (it == m_sampled_registry.end()) [[unlikely]]
 	{
-		vk::ImageViewCreateInfo view_info;
+		vk::StructureChain<
+			vk::ImageViewCreateInfo,
+			vk::ImageViewUsage2CreateInfoKHR>
+			chain;
+
+		auto& view_info = chain.get<vk::ImageViewCreateInfo>();
 		view_info.flags = {};
 		view_info.image = m_handle;
 		view_info.viewType = info.type;
@@ -94,8 +99,11 @@ cgpu::SampledImageHandle cgpu::Image::getSampledDescriptorIndirect(const Sampled
 		view_info.subresourceRange.baseArrayLayer = info.layers.offset;
 		view_info.subresourceRange.layerCount = info.layers.size;
 
+		auto& view_usage_info = chain.get<vk::ImageViewUsage2CreateInfoKHR>();
+		view_usage_info.usage = vk::ImageUsageFlagBits2KHR::eSampled;
+
 		vk::ImageDescriptorInfoEXT typed_info;
-		typed_info.pView = &view_info;
+		typed_info.pView = &chain.get();
 		typed_info.layout = vk::ImageLayout::eGeneral;
 
 		vk::ResourceDescriptorInfoEXT desc_info;
@@ -134,7 +142,12 @@ cgpu::StorageImageHandle cgpu::Image::getStorageDescriptorIndirect(const Storage
 	auto it = std::ranges::find(m_storage_registry, info, &std::pair<StorageDescriptorInfo, uint32_t>::first);
 	if (it == m_storage_registry.end()) [[unlikely]]
 	{
-		vk::ImageViewCreateInfo view_info;
+		vk::StructureChain<
+			vk::ImageViewCreateInfo,
+			vk::ImageViewUsage2CreateInfoKHR>
+			chain;
+
+		auto& view_info = chain.get<vk::ImageViewCreateInfo>();
 		view_info.flags = {};
 		view_info.image = m_handle;
 		view_info.viewType = info.type;
@@ -146,8 +159,11 @@ cgpu::StorageImageHandle cgpu::Image::getStorageDescriptorIndirect(const Storage
 		view_info.subresourceRange.baseArrayLayer = info.layers.offset;
 		view_info.subresourceRange.layerCount = info.layers.size;
 
+		auto& view_usage_info = chain.get<vk::ImageViewUsage2CreateInfoKHR>();
+		view_usage_info.usage = vk::ImageUsageFlagBits2KHR::eStorage;
+
 		vk::ImageDescriptorInfoEXT typed_info;
-		typed_info.pView = &view_info;
+		typed_info.pView = &chain.get();
 		typed_info.layout = vk::ImageLayout::eGeneral;
 
 		vk::ResourceDescriptorInfoEXT desc_info;
