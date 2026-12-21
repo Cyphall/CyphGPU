@@ -273,6 +273,19 @@ bool isColorFormatUINT(vk::Format format)
 		return false;
 	}
 }
+
+[[nodiscard]]
+[[maybe_unused]]
+vk::DeviceSize calcIndexSize(vk::IndexType type)
+{
+	switch (type)
+	{
+	case vk::IndexType::eUint8: return 1;
+	case vk::IndexType::eUint16: return 2;
+	case vk::IndexType::eUint32: return 4;
+	default: std::unreachable();
+	}
+}
 }
 
 const std::array<cgpu::CommandRecorder::ImageLevelsLayersRange, 1> cgpu::CommandRecorder::ClearColorImageParams::DEFAULT_RANGE{};
@@ -1509,6 +1522,11 @@ void cgpu::CommandRecorder::buildBLAS(BLASParams&& params)
 		vk::QueueFlagBits::eCompute
 	)
 
+	assert(
+		params.index_buffer.has_value() == params.blas->getDesc().as_info.index_buffer.has_value() &&
+		"An index buffer must be provided if and only if the BLAS was created with one."
+	);
+
 	struct CmdCallback final : CmdCallbackBase
 	{
 		BLAS::VkStructs vk_structs;
@@ -1547,6 +1565,11 @@ void cgpu::CommandRecorder::buildBLAS(BLASParams&& params)
 	if (params.index_buffer)
 	{
 		index_range = std::get<0>(resolveRange(params.index_buffer->buffer, params.index_buffer->range));
+
+		assert(
+			index_range.size == params.blas->getDesc().as_info.index_buffer->count * calcIndexSize(params.blas->getDesc().as_info.index_buffer->type) &&
+			"The index buffer range must be correctly sized for the index count the BLAS was created with."
+		);
 
 		addCmdResource(
 			params.index_buffer->buffer,
