@@ -16,6 +16,7 @@
 #include <ranges>
 #include <tracy/Tracy.hpp>
 #include <tracy/TracyVulkan.hpp>
+#include <vulkan/vulkan_format_traits.hpp>
 
 #define COMMAND_PROLOGUE(allowed_queue_caps) \
 	ZoneScoped;                              \
@@ -1552,6 +1553,15 @@ void cgpu::CommandRecorder::buildBLAS(BLASParams&& params)
 	auto& cmd = addCmd<CmdCallback>(true);
 
 	auto vertex_range = std::get<0>(resolveRange(params.vertex_buffer.buffer, params.vertex_buffer.range));
+
+	{
+		[[maybe_unused]]
+		auto& vb = params.blas->getDesc().as_info.vertex_buffer;
+		assert(
+			vertex_range.size == vb.count * (vb.stride ? *vb.stride : vk::blockSize(vb.format)) &&
+			"The vertex buffer range must be correctly sized for the vertex count the BLAS was created with."
+		);
+	}
 
 	addCmdResource(
 		params.vertex_buffer.buffer,

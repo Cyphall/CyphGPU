@@ -29,6 +29,15 @@ cgpu::BLAS::BLAS(PrivateKey, const DeviceSessionPtr& device_session, Desc&& desc
 	m_desc{std::move(desc)},
 	m_buffer{m_desc.buffer.lock()}
 {
+	{
+		[[maybe_unused]]
+		auto& vb = m_desc.as_info.vertex_buffer;
+		assert(
+			vb.position_offset + vk::blockSize(vb.format) <= (vb.stride ? *vb.stride : vk::blockSize(vb.format)) &&
+			"Vertex position offset + vertex position size must fit within the vertex stride."
+		);
+	}
+
 	createBLAS();
 }
 
