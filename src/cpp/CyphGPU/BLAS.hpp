@@ -23,6 +23,8 @@ public:
 			vk::Format format CGPU_REQUIRED;
 			/// Optional. Default: Size of format.
 			std::optional<vk::DeviceSize> stride{};
+			/// Optional. Default: 0.
+			vk::DeviceSize position_offset{0};
 		};
 
 		struct IndexBuffer

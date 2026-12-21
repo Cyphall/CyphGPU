@@ -1604,7 +1604,7 @@ void cgpu::CommandRecorder::buildBLAS(BLASParams&& params)
 
 	BLAS::fillVkStructs(params.blas->getDesc().as_info, cmd.vk_structs);
 
-	cmd.vk_structs.geometry_info.geometry.triangles.vertexData.deviceAddress = params.vertex_buffer.buffer->getDevicePtr(vertex_range.offset);
+	cmd.vk_structs.geometry_info.geometry.triangles.vertexData.deviceAddress = params.vertex_buffer.buffer->getDevicePtr(vertex_range.offset) + params.blas->getDesc().as_info.vertex_buffer.position_offset;
 	cmd.vk_structs.geometry_info.geometry.triangles.indexData.deviceAddress = params.index_buffer ? params.index_buffer->buffer->getDevicePtr(index_range.offset) : 0;
 
 	cmd.vk_structs.build_geometry_info.dstAccelerationStructure = params.blas->getHandle();
