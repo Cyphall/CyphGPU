@@ -111,6 +111,7 @@ void cgpu::Swapchain::createSwapchain()
 	}
 	for (vk::Format format : m_desc.additional_view_formats)
 	{
+		view_formats_set.emplace(format);
 		view_formats_set.emplace(getLinearEquivalent(format));
 		if (vk::componentCount(format) >= 3)
 		{
