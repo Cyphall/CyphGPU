@@ -74,6 +74,7 @@ constexpr bool hasWriteAccesses(vk::AccessFlags2 accesses)
 	return static_cast<bool>(accesses & write_accesses);
 }
 
+[[nodiscard]]
 std::tuple<vk::ImageSubresourceRange, vk::DeviceSize> resolveRange(
 	const cgpu::ImagePtr& image,
 	const cgpu::CommandRecorder::ImageLevelsLayersRange& range,
@@ -98,6 +99,7 @@ std::tuple<vk::ImageSubresourceRange, vk::DeviceSize> resolveRange(
 	return {vk_range, byte_size};
 }
 
+[[nodiscard]]
 std::tuple<vk::ImageSubresourceLayers, cgpu::Range<glm::uvec3>, vk::DeviceSize> resolveRange(
 	const cgpu::ImagePtr& image,
 	const cgpu::CommandRecorder::ImageLevelLayersAspectsPixelsRange& range
@@ -124,6 +126,7 @@ std::tuple<vk::ImageSubresourceLayers, cgpu::Range<glm::uvec3>, vk::DeviceSize> 
 	return {vk_range, pixel_range, byte_size};
 }
 
+[[nodiscard]]
 std::tuple<vk::ImageSubresourceLayers, cgpu::Range<glm::uvec3>, vk::DeviceSize> resolveRange(
 	const cgpu::ImagePtr& image,
 	const cgpu::CommandRecorder::ImageLevelLayersAspectPixelsRange& range
@@ -156,6 +159,7 @@ std::tuple<vk::ImageSubresourceLayers, cgpu::Range<glm::uvec3>, vk::DeviceSize> 
 	return {vk_range, pixel_range, byte_size};
 }
 
+[[nodiscard]]
 std::tuple<cgpu::Range<vk::DeviceSize>, vk::DeviceSize> resolveRange(
 	const cgpu::BufferPtr& buffer,
 	const cgpu::CommandRecorder::BufferRange& range
@@ -171,6 +175,7 @@ std::tuple<cgpu::Range<vk::DeviceSize>, vk::DeviceSize> resolveRange(
 	return {vk_range, byte_size};
 }
 
+[[nodiscard]]
 std::tuple<vk::ImageSubresourceLayers, glm::uvec3, glm::uvec3, vk::DeviceSize> resolveRange(
 	const cgpu::ImagePtr& image,
 	const cgpu::CommandRecorder::ImageLevelLayersAspectsRectRange& range
@@ -196,6 +201,7 @@ std::tuple<vk::ImageSubresourceLayers, glm::uvec3, glm::uvec3, vk::DeviceSize> r
 	return {vk_range, top_left, bottom_right, byte_size};
 }
 
+[[nodiscard]]
 bool isColorFormatSINT(vk::Format format)
 {
 	switch (format)
@@ -227,6 +233,7 @@ bool isColorFormatSINT(vk::Format format)
 	}
 }
 
+[[nodiscard]]
 bool isColorFormatUINT(vk::Format format)
 {
 	switch (format)
