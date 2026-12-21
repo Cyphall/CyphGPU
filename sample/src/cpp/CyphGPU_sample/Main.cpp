@@ -290,8 +290,15 @@ int main()
 	{
 		glfwPollEvents();
 
+		bool close_requested = false;
 		while (!swapchain->tryGetImage())
 		{
+			if (glfwWindowShouldClose(window) == GLFW_TRUE)
+			{
+				close_requested = true;
+				break;
+			}
+
 			glfwGetFramebufferSize(window, &extent.x, &extent.y);
 			if (extent.x == 0 || extent.y == 0)
 			{
@@ -301,6 +308,9 @@ int main()
 
 			recreateSwapchain(device_session, surface, *surface_format, extent, swapchain, depth_image, swapchain);
 		}
+
+		if (close_requested)
+			break;
 
 		rotation += 4.0f;
 
