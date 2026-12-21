@@ -92,7 +92,7 @@ public:
 
 	// ----- Commands -----
 
-	void dispatch(
+	void dispatchGroups(
 		const ComputeShaderStatePtr& compute_shader_state,
 		const glm::uvec3& group_count,
 		const void* data,
@@ -101,13 +101,13 @@ public:
 	);
 
 	template<class T>
-	void dispatch(
+	void dispatchGroups(
 		const ComputeShaderStatePtr& compute_shader_state,
 		const glm::uvec3& group_count,
 		const T& data
 	)
 	{
-		dispatch(
+		dispatchGroups(
 			compute_shader_state,
 			group_count,
 			&data,
@@ -116,7 +116,7 @@ public:
 		);
 	}
 
-	void dispatch(
+	void dispatchThreads(
 		const ComputeShaderStatePtr& compute_shader_state,
 		const glm::uvec3& thread_count,
 		const glm::uvec3& group_size,
@@ -126,14 +126,14 @@ public:
 	);
 
 	template<class T>
-	void dispatch(
+	void dispatchThreads(
 		const ComputeShaderStatePtr& compute_shader_state,
 		const glm::uvec3& thread_count,
 		const glm::uvec3& group_size,
 		const T& data
 	)
 	{
-		dispatch(
+		dispatchThreads(
 			compute_shader_state,
 			thread_count,
 			group_size,
