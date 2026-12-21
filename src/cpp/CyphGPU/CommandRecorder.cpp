@@ -2260,17 +2260,22 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 		);
 	}
 
-	auto load_store_ops_to_accesses = [&](vk::AttachmentLoadOp load_op, vk::AttachmentStoreOp store_op, bool is_color) {
-		vk::AccessFlags2 accesses;
+	auto calc_main_access_points = [](vk::AttachmentLoadOp load_op, vk::AttachmentStoreOp store_op, bool has_resolve, bool is_color) static -> AccessPoints {
+		AccessPoints access_points;
+
+		access_points.stages =
+			is_color ?
+				vk::PipelineStageFlagBits2::eColorAttachmentOutput :
+				vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests;
 
 		switch (load_op)
 		{
 		case vk::AttachmentLoadOp::eLoad:
-			accesses |= is_color ? vk::AccessFlagBits2::eColorAttachmentRead : vk::AccessFlagBits2::eDepthStencilAttachmentRead;
+			access_points.accesses |= is_color ? vk::AccessFlagBits2::eColorAttachmentRead : vk::AccessFlagBits2::eDepthStencilAttachmentRead;
 			break;
 		case vk::AttachmentLoadOp::eClear:
 		case vk::AttachmentLoadOp::eDontCare:
-			accesses |= is_color ? vk::AccessFlagBits2::eColorAttachmentWrite : vk::AccessFlagBits2::eDepthStencilAttachmentWrite;
+			access_points.accesses |= is_color ? vk::AccessFlagBits2::eColorAttachmentWrite : vk::AccessFlagBits2::eDepthStencilAttachmentWrite;
 			break;
 		case vk::AttachmentLoadOp::eNone:
 			break;
@@ -2280,33 +2285,43 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 		{
 		case vk::AttachmentStoreOp::eStore:
 		case vk::AttachmentStoreOp::eDontCare:
-			accesses |= is_color ? vk::AccessFlagBits2::eColorAttachmentWrite : vk::AccessFlagBits2::eDepthStencilAttachmentWrite;
+			access_points.accesses |= is_color ? vk::AccessFlagBits2::eColorAttachmentWrite : vk::AccessFlagBits2::eDepthStencilAttachmentWrite;
 			break;
 		case vk::AttachmentStoreOp::eNone:
 			break;
 		}
 
-		return accesses;
+		if (has_resolve)
+		{
+			access_points.stages |= vk::PipelineStageFlagBits2::eColorAttachmentOutput;
+			access_points.accesses |= vk::AccessFlagBits2::eColorAttachmentRead;
+		}
+
+		return access_points;
+	};
+
+	static constexpr AccessPoints RESOLVE_ACCESS_POINTS{
+		vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+		vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite,
 	};
 
 	for (const auto& attachment : params.color_attachments)
 	{
 		addCmdResource(
 			attachment.image,
-			{
-				vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-				load_store_ops_to_accesses(attachment.load_op, attachment.store_op, true),
-			}
+			calc_main_access_points(
+				attachment.load_op,
+				attachment.store_op,
+				attachment.resolve.has_value(),
+				true
+			)
 		);
 
 		if (attachment.resolve)
 		{
 			addCmdResource(
 				attachment.resolve->image,
-				{
-					vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-					vk::AccessFlagBits2::eColorAttachmentWrite,
-				}
+				RESOLVE_ACCESS_POINTS
 			);
 		}
 	}
@@ -2315,20 +2330,19 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 	{
 		addCmdResource(
 			params.depth_stencil_attachment->image,
-			{
-				vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
-				load_store_ops_to_accesses(params.depth_stencil_attachment->load_op, params.depth_stencil_attachment->store_op, false),
-			}
+			calc_main_access_points(
+				params.depth_stencil_attachment->load_op,
+				params.depth_stencil_attachment->store_op,
+				params.depth_stencil_attachment->resolve.has_value(),
+				false
+			)
 		);
 
 		if (params.depth_stencil_attachment->resolve)
 		{
 			addCmdResource(
 				params.depth_stencil_attachment->resolve->image,
-				{
-					vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-					vk::AccessFlagBits2::eColorAttachmentWrite,
-				}
+				RESOLVE_ACCESS_POINTS
 			);
 		}
 	}
