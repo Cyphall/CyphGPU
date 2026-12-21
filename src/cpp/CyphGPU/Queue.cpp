@@ -58,6 +58,11 @@ const uint32_t& cgpu::Queue::getFamily() const
 	return m_family;
 }
 
+const cgpu::Queue::Type& cgpu::Queue::getType() const
+{
+	return m_type;
+}
+
 const vk::QueueFlags& cgpu::Queue::getCapabilities() const
 {
 	return m_caps;
