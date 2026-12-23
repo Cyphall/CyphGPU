@@ -80,7 +80,7 @@ void uploadTexture(
 			.format = vk::Format::eR8G8B8A8Srgb,
 			.extent = {width, height, 1},
 			.usages = vk::ImageUsageFlagBits2KHR::eTransferDst |
-	                  vk::ImageUsageFlagBits2KHR::eSampled,
+			          vk::ImageUsageFlagBits2KHR::eSampled,
 		}
 	);
 
@@ -310,7 +310,9 @@ int main()
 		}
 
 		if (close_requested)
+		{
 			break;
+		}
 
 		rotation += 4.0f;
 

@@ -153,7 +153,9 @@ cgpu::DeviceSession::~DeviceSession()
 	vmaDestroyAllocator(m_allocator);
 
 	for (auto& queue : m_queues)
+	{
 		queue = std::nullopt;
+	}
 
 	m_handle.destroy(nullptr, m_dispatcher);
 }
