@@ -9,6 +9,7 @@
 
 #include <cassert>
 #include <flat_set>
+#include <ranges>
 #include <tracy/Tracy.hpp>
 #include <vulkan/vulkan_format_traits.hpp>
 
@@ -221,10 +222,10 @@ void cgpu::Swapchain::createSwapchain()
 
 	std::vector<vk::Image> images = m_device_session->getHandle().getSwapchainImagesKHR(m_handle, m_device_session->getDispatcher());
 	m_image_data.reserve(images.size());
-	for (uint32_t i = 0; i < images.size(); i++)
+	for (auto [i, image] : std::views::enumerate(images))
 	{
 		std::string name = std::format("Swapchain image {}", i);
-		m_device_session->getHandle().setDebugUtilsObjectNameEXT(images[i], name, m_device_session->getDispatcher());
+		m_device_session->getHandle().setDebugUtilsObjectNameEXT(image, name, m_device_session->getDispatcher());
 
 		vk::SemaphoreCreateInfo semaphore_info;
 		semaphore_info.flags = {};
@@ -243,7 +244,7 @@ void cgpu::Swapchain::createSwapchain()
 					.layers = swapchain_info.imageArrayLayers,
 					.additional_view_formats = m_desc.additional_view_formats,
 					.existing_handle = {{
-						.image = images[i],
+						.image = image,
 					}},
 				}
 			),
@@ -279,14 +280,14 @@ void cgpu::Swapchain::createLayoutChangeObjects()
 		m_present_layout_change_cmd_bufs = m_device_session->getHandle().allocateCommandBuffers(info, m_device_session->getDispatcher());
 	}
 
-	for (size_t i = 0; i < m_image_data.size(); i++)
+	for (auto [image_data, present_layout_change_cmd_buf] : std::views::zip(m_image_data, m_present_layout_change_cmd_bufs))
 	{
 		{
 			vk::CommandBufferBeginInfo info;
 			info.flags = {};
 			// info.pInheritanceInfo;
 
-			m_present_layout_change_cmd_bufs[i].begin(info, m_device_session->getDispatcher());
+			present_layout_change_cmd_buf.begin(info, m_device_session->getDispatcher());
 		}
 
 		{
@@ -299,7 +300,7 @@ void cgpu::Swapchain::createLayoutChangeObjects()
 			barrier.newLayout = vk::ImageLayout::ePresentSrcKHR;
 			barrier.srcQueueFamilyIndex = vk::QueueFamilyIgnored;
 			barrier.dstQueueFamilyIndex = vk::QueueFamilyIgnored;
-			barrier.image = m_image_data[i].image->getHandle();
+			barrier.image = image_data.image->getHandle();
 			barrier.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
 			barrier.subresourceRange.baseMipLevel = 0;
 			barrier.subresourceRange.levelCount = vk::RemainingMipLevels;
@@ -315,11 +316,11 @@ void cgpu::Swapchain::createLayoutChangeObjects()
 			info.imageMemoryBarrierCount = 1;
 			info.pImageMemoryBarriers = &barrier;
 
-			m_present_layout_change_cmd_bufs[i].pipelineBarrier2(info, m_device_session->getDispatcher());
+			present_layout_change_cmd_buf.pipelineBarrier2(info, m_device_session->getDispatcher());
 		}
 
 		{
-			m_present_layout_change_cmd_bufs[i].end(m_device_session->getDispatcher());
+			present_layout_change_cmd_buf.end(m_device_session->getDispatcher());
 		}
 	}
 }

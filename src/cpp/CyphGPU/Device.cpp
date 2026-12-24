@@ -7,6 +7,7 @@
 
 #include <flat_set>
 #include <magic_enum/magic_enum.hpp>
+#include <ranges>
 #include <unordered_set>
 #include <utility>
 
@@ -550,9 +551,9 @@ void cgpu::Device::checkCapabilitySupport()
 		{
 			std::span<const vk::Bool32> required_features = required_chain.getBoolArray(i);
 			std::span<const vk::Bool32> supported_features = supported_chain.getBoolArray(i);
-			for (size_t j = 0; j < required_features.size(); j++)
+			for (auto [required_feature, supported_feature] : std::views::zip(required_features, supported_features))
 			{
-				if (required_features[j] && !supported_features[j])
+				if (required_feature && !supported_feature)
 				{
 					return false;
 				}

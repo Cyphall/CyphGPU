@@ -20,64 +20,64 @@ namespace
 {
 struct QueueFamilyInfo
 {
-	uint32_t available_queue_count{};
+	uint32_t remaining_queue_count{};
 	vk::QueueFlags caps{};
 	uint32_t num_caps{};
 };
 
-std::vector<QueueFamilyInfo> queryAvailableQueues(const cgpu::DevicePtr& device)
+std::vector<QueueFamilyInfo> gatherQueueFamilies(const cgpu::DevicePtr& device)
 {
 	std::vector<vk::QueueFamilyProperties> queue_family_properties = device->getHandle().getQueueFamilyProperties(device->getContextSession()->getDispatcher());
 
-	std::vector<QueueFamilyInfo> infos;
-	infos.reserve(queue_family_properties.size());
+	std::vector<QueueFamilyInfo> queue_families;
+	queue_families.reserve(queue_family_properties.size());
 	for (const vk::QueueFamilyProperties& properties : queue_family_properties)
 	{
-		QueueFamilyInfo& info = infos.emplace_back();
-		info.available_queue_count = properties.queueCount;
-		info.caps = properties.queueFlags;
-		if (info.caps & (vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute))
+		QueueFamilyInfo& queue_family = queue_families.emplace_back();
+		queue_family.remaining_queue_count = properties.queueCount;
+		queue_family.caps = properties.queueFlags;
+		if (queue_family.caps & (vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute))
 		{
-			info.caps |= vk::QueueFlagBits::eTransfer;
+			queue_family.caps |= vk::QueueFlagBits::eTransfer;
 		}
-		info.num_caps = std::popcount(static_cast<vk::QueueFlags::MaskType>(info.caps));
+		queue_family.num_caps = std::popcount(static_cast<vk::QueueFlags::MaskType>(queue_family.caps));
 	}
 
-	return infos;
+	return queue_families;
 }
 
-std::optional<uint32_t> tryReserveBestQueue(std::span<QueueFamilyInfo> available_queues, vk::QueueFlags required_caps)
+std::optional<uint32_t> tryReserveBestQueue(std::span<QueueFamilyInfo> queue_families, vk::QueueFlags required_caps)
 {
-	std::optional<uint32_t> best_queue_family;
-	for (uint32_t i = 0; i < available_queues.size(); i++)
+	std::optional<uint32_t> best_queue_family_idx;
+	for (auto [i, queue_family] : std::views::enumerate(queue_families))
 	{
 		// Not compatible
-		if ((available_queues[i].caps & required_caps) != required_caps)
+		if ((queue_family.caps & required_caps) != required_caps)
 		{
 			continue;
 		}
 
 		// No queue available for this family
-		if (available_queues[i].available_queue_count == 0)
+		if (queue_family.remaining_queue_count == 0)
 		{
 			continue;
 		}
 
 		// Current candidate is better
-		if (best_queue_family && available_queues[i].num_caps > available_queues[*best_queue_family].num_caps)
+		if (best_queue_family_idx && queue_family.num_caps > queue_families[*best_queue_family_idx].num_caps)
 		{
 			continue;
 		}
 
-		best_queue_family = i;
+		best_queue_family_idx = static_cast<uint32_t>(i);
 	}
 
-	if (best_queue_family)
+	if (best_queue_family_idx)
 	{
-		available_queues[*best_queue_family].available_queue_count--;
+		queue_families[*best_queue_family_idx].remaining_queue_count--;
 	}
 
-	return best_queue_family;
+	return best_queue_family_idx;
 }
 }
 
@@ -284,20 +284,20 @@ void cgpu::DeviceSession::createDevice()
 {
 	// Reserve queues
 
-	std::vector<QueueFamilyInfo> available_queues = queryAvailableQueues(getDevice());
+	std::vector<QueueFamilyInfo> queue_families = gatherQueueFamilies(getDevice());
 
-	std::optional<uint32_t> graphics_queue_family = tryReserveBestQueue(
-		available_queues,
+	std::optional<uint32_t> graphics_queue_family_idx = tryReserveBestQueue(
+		queue_families,
 		vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute | vk::QueueFlagBits::eTransfer
 	);
 
-	std::optional<uint32_t> async_compute_queue_family = tryReserveBestQueue(
-		available_queues,
+	std::optional<uint32_t> async_compute_queue_family_idx = tryReserveBestQueue(
+		queue_families,
 		vk::QueueFlagBits::eCompute | vk::QueueFlagBits::eTransfer
 	);
 
-	std::optional<uint32_t> async_transfer_queue_family = tryReserveBestQueue(
-		available_queues,
+	std::optional<uint32_t> async_transfer_queue_family_idx = tryReserveBestQueue(
+		queue_families,
 		vk::QueueFlagBits::eTransfer
 	);
 
@@ -311,9 +311,9 @@ void cgpu::DeviceSession::createDevice()
 		}
 
 		std::optional<size_t> index;
-		for (size_t i = 0; i < queue_create_infos.size(); i++)
+		for (auto [i, info] : std::views::enumerate(queue_create_infos))
 		{
-			if (queue_create_infos[i].queueFamilyIndex == *family)
+			if (info.queueFamilyIndex == *family)
 			{
 				index = i;
 				break;
@@ -339,12 +339,12 @@ void cgpu::DeviceSession::createDevice()
 		return queue_create_infos[*index].queueCount - 1;
 	};
 
-	std::optional<uint32_t> graphics_queue_index = try_register_queue(graphics_queue_family, 1.0f);
-	std::optional<uint32_t> async_compute_queue_index = try_register_queue(async_compute_queue_family, 0.0f);
-	std::optional<uint32_t> async_transfer_queue_index = try_register_queue(async_transfer_queue_family, 0.0f);
+	std::optional<uint32_t> graphics_queue_idx = try_register_queue(graphics_queue_family_idx, 1.0f);
+	std::optional<uint32_t> async_compute_queue_idx = try_register_queue(async_compute_queue_family_idx, 0.0f);
+	std::optional<uint32_t> async_transfer_queue_idx = try_register_queue(async_transfer_queue_family_idx, 0.0f);
 
 	// Graphics queue is mandatory, other queues are optional
-	if (!graphics_queue_family || !graphics_queue_index)
+	if (!graphics_queue_family_idx || !graphics_queue_idx)
 	{
 		throw std::runtime_error("Could not find a suitable graphics queue.");
 	}
@@ -382,29 +382,29 @@ void cgpu::DeviceSession::createDevice()
 
 	// Create queues
 
-	auto try_create_queue = [&](Queue::Type type, const std::optional<uint32_t>& family, const std::optional<uint32_t>& index, std::string_view name) {
-		if (!family || !index)
+	auto try_create_queue = [&](Queue::Type type, const std::optional<uint32_t>& queue_family_idx, const std::optional<uint32_t>& queue_idx, std::string_view name) {
+		if (!queue_family_idx || !queue_idx)
 		{
 			return;
 		}
 
-		if (!std::ranges::contains(m_active_queue_families, *family))
+		if (!std::ranges::contains(m_active_queue_families, *queue_family_idx))
 		{
-			m_active_queue_families.emplace_back(*family);
+			m_active_queue_families.emplace_back(*queue_family_idx);
 		}
 
 		vk::DeviceQueueInfo2 info;
 		info.flags = {};
-		info.queueFamilyIndex = *family;
-		info.queueIndex = *index;
+		info.queueFamilyIndex = *queue_family_idx;
+		info.queueIndex = *queue_idx;
 
 		vk::Queue queue = m_handle.getQueue2(info, m_dispatcher);
-		m_queues[std::to_underlying(type)].emplace(Queue::PrivateKey{}, *this, queue, type, *family, available_queues[*family].caps, name);
+		m_queues[std::to_underlying(type)].emplace(Queue::PrivateKey{}, *this, queue, type, *queue_family_idx, queue_families[*queue_family_idx].caps, name);
 	};
 
-	try_create_queue(Queue::Type::eGraphics, graphics_queue_family, graphics_queue_index, "Graphics");
-	try_create_queue(Queue::Type::eAsyncCompute, async_compute_queue_family, async_compute_queue_index, "Async compute");
-	try_create_queue(Queue::Type::eAsyncTransfer, async_transfer_queue_family, async_transfer_queue_index, "Async transfer");
+	try_create_queue(Queue::Type::eGraphics, graphics_queue_family_idx, graphics_queue_idx, "Graphics");
+	try_create_queue(Queue::Type::eAsyncCompute, async_compute_queue_family_idx, async_compute_queue_idx, "Async compute");
+	try_create_queue(Queue::Type::eAsyncTransfer, async_transfer_queue_family_idx, async_transfer_queue_idx, "Async transfer");
 }
 
 void cgpu::DeviceSession::createAllocator()
@@ -463,19 +463,19 @@ void cgpu::DeviceSession::createMemoryPools()
 		alloc_info.priority = 0.5f;
 		alloc_info.minAlignment = 0;
 
-		uint32_t memory_type_index{};
+		uint32_t memory_type_idx{};
 		vk::detail::resultCheck(
 			static_cast<vk::Result>(vmaFindMemoryTypeIndex(
 				m_allocator,
 				std::numeric_limits<uint32_t>::max(),
 				&alloc_info,
-				&memory_type_index
+				&memory_type_idx
 			)),
 			"vmaFindMemoryTypeIndex"
 		);
 
 		VmaPoolCreateInfo pool_info{};
-		pool_info.memoryTypeIndex = memory_type_index;
+		pool_info.memoryTypeIndex = memory_type_idx;
 		pool_info.flags = {};
 		pool_info.blockSize = 0;
 		pool_info.minBlockCount = 0;

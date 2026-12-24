@@ -322,24 +322,25 @@ cgpu::Queue::Signal cgpu::Queue::submit(
 
 	assert(wait_semaphores.size() == wait_values.size());
 	detail::BumpVector<vk::SemaphoreSubmitInfo> wait_infos{detail::BumpAllocator{bump_memory}};
-	wait_infos.resize(wait_semaphores.size());
-	for (size_t i = 0; i < wait_infos.size(); i++)
+	wait_infos.reserve(wait_semaphores.size());
+	for (auto [wait_semaphore, wait_value] : std::views::zip(wait_semaphores, wait_values))
 	{
-		wait_infos[i] = vk::SemaphoreSubmitInfo{
-			.semaphore = wait_semaphores[i],
-			.value = wait_values[i],
+		wait_infos.push_back({
+			.semaphore = wait_semaphore,
+			.value = wait_value,
 			.stageMask = vk::PipelineStageFlagBits2::eAllCommands,
 			.deviceIndex = 0,
-		};
+		});
 	}
 
 	detail::BumpVector<vk::CommandBufferSubmitInfo> cmd_buf_infos{detail::BumpAllocator{bump_memory}};
 	cmd_buf_infos.reserve(cmd_bufs.size());
 	for (vk::CommandBuffer cmd_buf : cmd_bufs)
 	{
-		auto& cmd_buf_info = cmd_buf_infos.emplace_back();
-		cmd_buf_info.commandBuffer = cmd_buf;
-		cmd_buf_info.deviceMask = 1;
+		cmd_buf_infos.push_back({
+			.commandBuffer = cmd_buf,
+			.deviceMask = 1,
+		});
 	}
 
 	std::array signal_infos{

@@ -158,20 +158,20 @@ void cgpu::CommandContext::Slot::recycleRecordingMemory()
 
 	for (auto& pool_data : m_pools | std::views::values)
 	{
-		for (size_t i = 0; i < 2; i++)
+		for (auto [available_cmd_bufs, in_use_cmd_bufs] : std::views::zip(pool_data.available_cmd_bufs, pool_data.in_use_cmd_bufs))
 		{
 			// Free cmd bufs that were not used last run
-			if (!pool_data.available_cmd_bufs[i].empty())
+			if (!available_cmd_bufs.empty())
 			{
 				{
 					ZoneScopedN("vkFreeCommandBuffers");
-					m_device_session->getHandle().freeCommandBuffers(pool_data.pool, pool_data.available_cmd_bufs[i], m_device_session->getDispatcher());
+					m_device_session->getHandle().freeCommandBuffers(pool_data.pool, available_cmd_bufs, m_device_session->getDispatcher());
 				}
-				pool_data.available_cmd_bufs[i].clear();
+				available_cmd_bufs.clear();
 			}
 
 			// Recycle last run cmd bufs
-			std::swap(pool_data.in_use_cmd_bufs[i], pool_data.available_cmd_bufs[i]);
+			std::swap(in_use_cmd_bufs, available_cmd_bufs);
 		}
 	}
 

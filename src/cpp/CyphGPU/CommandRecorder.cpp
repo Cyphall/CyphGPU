@@ -414,9 +414,8 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 		cmd_syncs.resize(m_containers->cmd_list.size());
 		deps.reserve(m_containers->cmd_list.size());
 		barriers.reserve(m_num_resource_barriers);
-		uint32_t cmd_idx = 0;
 		uint32_t next_cmd_stageful_idx = 0;
-		for (auto& cmd : m_containers->cmd_list)
+		for (auto [cmd_idx, cmd] : std::views::enumerate(m_containers->cmd_list))
 		{
 			uint32_t cmd_stageful_index = next_cmd_stageful_idx;
 			if (cmd.is_stageful)
@@ -438,7 +437,7 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 					}
 
 					global_resource_access.reads_since_last_write = {
-						.cmd_idx = cmd_idx,
+						.cmd_idx = static_cast<uint32_t>(cmd_idx),
 						.cmd_stageful_index = cmd_stageful_index,
 						.access_points = global_resource_access.reads_since_last_write.access_points | access_point,
 					};
@@ -457,7 +456,7 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 					global_resource_access.reads_since_last_write = {};
 
 					global_resource_access.last_write = {
-						.cmd_idx = cmd_idx,
+						.cmd_idx = static_cast<uint32_t>(cmd_idx),
 						.cmd_stageful_index = cmd_stageful_index,
 						.access_points = access_point,
 					};
@@ -473,7 +472,7 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 						// We have only one wait point per signal point, with the dst masks including
 						// all future reads until the next write.
 						deps.push_back({
-							.cmd_idx = cmd_idx,
+							.cmd_idx = static_cast<uint32_t>(cmd_idx),
 							.dep_cmd_idx = dep_resource_access.cmd_idx,
 						});
 
@@ -499,8 +498,6 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 			}
 
 			cmd_syncs[cmd_idx].dep_end = static_cast<uint32_t>(deps.size());
-
-			cmd_idx++;
 		}
 
 		{
@@ -541,13 +538,13 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 			// Dispatch barrier offsets/sizes
 			{
 				uint32_t cur_cmd_idx = INVALID_IDX;
-				for (uint32_t barrier_idx = 0; barrier_idx < barriers.size(); barrier_idx++)
+				for (auto [i, barrier] : std::views::enumerate(barriers))
 				{
-					if (barriers[barrier_idx].cmd_idx != cur_cmd_idx)
+					if (barrier.cmd_idx != cur_cmd_idx)
 					{
-						cur_cmd_idx = barriers[barrier_idx].cmd_idx;
-						cmd_syncs[cur_cmd_idx].signal.barrier_begin = barrier_idx;
-						cmd_syncs[cur_cmd_idx].signal.barrier_end = barrier_idx;
+						cur_cmd_idx = barrier.cmd_idx;
+						cmd_syncs[cur_cmd_idx].signal.barrier_begin = static_cast<uint32_t>(i);
+						cmd_syncs[cur_cmd_idx].signal.barrier_end = static_cast<uint32_t>(i);
 					}
 
 					cmd_syncs[cur_cmd_idx].signal.barrier_end++;
@@ -697,8 +694,7 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 
 		detail::BumpVector<vk::ImageMemoryBarrier2> vk_images_barriers_scratch{detail::BumpAllocator{*m_bump_memory}};
 		detail::BumpVector<vk::MemoryRangeBarrierKHR> vk_buffers_barriers_scratch{detail::BumpAllocator{*m_bump_memory}};
-		uint32_t cmd_idx = 0;
-		for (auto& cmd : m_containers->cmd_list)
+		for (auto [cmd_idx, cmd] : std::views::enumerate(m_containers->cmd_list))
 		{
 			// Wait events
 			{
@@ -878,8 +874,6 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 					vk_buffers_barriers_scratch.clear();
 				}
 			}
-
-			cmd_idx++;
 		}
 
 		// We can't reset events right after their wait because some drivers don't respect the
