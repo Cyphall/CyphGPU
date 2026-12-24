@@ -701,7 +701,6 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 		for (auto& cmd : m_containers->cmd_list)
 		{
 			// Wait events
-			if (cmd_syncs[cmd_idx].dep_begin != cmd_syncs[cmd_idx].dep_end)
 			{
 				for (uint32_t dep_idx = cmd_syncs[cmd_idx].dep_begin; dep_idx != cmd_syncs[cmd_idx].dep_end; dep_idx++)
 				{
