@@ -521,17 +521,17 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 			// Merge dst for duplicate barriers
 			{
 				uint32_t unique_barrier_count = 0;
-				for (uint32_t barrier_idx = 0; barrier_idx < barriers.size(); barrier_idx++)
+				for (const auto& barrier : barriers)
 				{
 					if (unique_barrier_count > 0 &&
-					    barriers[unique_barrier_count - 1].cmd_idx == barriers[barrier_idx].cmd_idx &&
-					    barriers[unique_barrier_count - 1].resource == barriers[barrier_idx].resource)
+					    barriers[unique_barrier_count - 1].cmd_idx == barrier.cmd_idx &&
+					    barriers[unique_barrier_count - 1].resource == barrier.resource)
 					{
-						barriers[unique_barrier_count - 1].dst |= barriers[barrier_idx].dst;
+						barriers[unique_barrier_count - 1].dst |= barrier.dst;
 					}
 					else
 					{
-						barriers[unique_barrier_count++] = barriers[barrier_idx];
+						barriers[unique_barrier_count++] = barrier;
 					}
 				}
 
