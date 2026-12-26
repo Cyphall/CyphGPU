@@ -37,6 +37,22 @@ VKAPI_ATTR vk::Bool32 VKAPI_CALL messageCallback(
 
 	return vk::False;
 }
+
+void fillDebugInfo(vk::DebugUtilsMessengerCreateInfoEXT& debug_info)
+{
+	debug_info.flags = {};
+	debug_info.messageSeverity =
+		vk::DebugUtilsMessageSeverityFlagBitsEXT::eVerbose |
+		vk::DebugUtilsMessageSeverityFlagBitsEXT::eInfo |
+		vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
+		vk::DebugUtilsMessageSeverityFlagBitsEXT::eError;
+	debug_info.messageType =
+		vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
+		vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation |
+		vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance;
+	debug_info.pfnUserCallback = &messageCallback;
+	debug_info.pUserData = nullptr;
+}
 }
 
 cgpu::ContextSessionPtr cgpu::ContextSession::create(const ContextPtr& context, Desc&& desc)
@@ -126,36 +142,32 @@ void cgpu::ContextSession::createInstance()
 
 	std::vector<const char*> extensions{unique_extensions.begin(), unique_extensions.end()};
 
-	vk::InstanceCreateInfo create_info;
-	create_info.flags = {};
-	create_info.pApplicationInfo = &app_info;
-	create_info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
-	create_info.ppEnabledExtensionNames = extensions.data();
-	create_info.enabledLayerCount = static_cast<uint32_t>(m_desc.enabled_layers.size());
-	create_info.ppEnabledLayerNames = m_desc.enabled_layers.data();
+	vk::StructureChain<
+		vk::InstanceCreateInfo,
+		vk::DebugUtilsMessengerCreateInfoEXT>
+		chain;
 
-	m_handle = vk::createInstance(create_info, nullptr, m_dispatcher);
+	auto& instance_info = chain.get<vk::InstanceCreateInfo>();
+	instance_info.flags = {};
+	instance_info.pApplicationInfo = &app_info;
+	instance_info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+	instance_info.ppEnabledExtensionNames = extensions.data();
+	instance_info.enabledLayerCount = static_cast<uint32_t>(m_desc.enabled_layers.size());
+	instance_info.ppEnabledLayerNames = m_desc.enabled_layers.data();
+
+	fillDebugInfo(chain.get<vk::DebugUtilsMessengerCreateInfoEXT>());
+
+	m_handle = vk::createInstance(chain.get(), nullptr, m_dispatcher);
 
 	m_dispatcher.init(m_handle);
 }
 
 void cgpu::ContextSession::createDebugMessenger()
 {
-	vk::DebugUtilsMessengerCreateInfoEXT create_info;
-	create_info.flags = {};
-	create_info.messageSeverity =
-		vk::DebugUtilsMessageSeverityFlagBitsEXT::eVerbose |
-		vk::DebugUtilsMessageSeverityFlagBitsEXT::eInfo |
-		vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
-		vk::DebugUtilsMessageSeverityFlagBitsEXT::eError;
-	create_info.messageType =
-		vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
-		vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation |
-		vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance;
-	create_info.pfnUserCallback = &messageCallback;
-	create_info.pUserData = nullptr;
+	vk::DebugUtilsMessengerCreateInfoEXT debug_info;
+	fillDebugInfo(debug_info);
 
-	m_messenger = m_handle.createDebugUtilsMessengerEXT(create_info, nullptr, m_dispatcher);
+	m_messenger = m_handle.createDebugUtilsMessengerEXT(debug_info, nullptr, m_dispatcher);
 }
 
 void cgpu::ContextSession::queryDevices()
