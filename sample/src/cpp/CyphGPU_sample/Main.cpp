@@ -146,6 +146,12 @@ int main()
 		.shader_bundles = {&shaders},
 	});
 
+	if (!(context->getCapabilities() & cgpu::Context::Capability::eCore))
+	{
+		spdlog::error("Context is not compatible.");
+		return 1;
+	}
+
 	// Create context session
 	cgpu::ContextSessionPtr context_session = cgpu::ContextSession::create(
 		context,
