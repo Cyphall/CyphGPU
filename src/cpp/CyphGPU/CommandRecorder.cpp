@@ -2518,6 +2518,7 @@ void cgpu::CommandRecorder::addCmdResource(const std::shared_ptr<T>& resource, A
 	}
 
 	auto& curr_cmd = m_containers->cmd_list.back();
+	assert(curr_cmd.is_stageful && "Commands referencing resources must be stageful.");
 	auto [cmd_it, cmd_inserted] = curr_cmd.referenced_resources.try_emplace(resource.get(), access_point);
 	if (cmd_inserted)
 	{
