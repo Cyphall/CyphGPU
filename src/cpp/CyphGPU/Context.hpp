@@ -3,6 +3,7 @@
 #include <CyphGPU/fwd.hpp>
 
 #include <boost/optional.hpp>
+#include <magic_enum/magic_enum.hpp>
 #include <vulkan/vulkan.hpp>
 
 namespace cgpu
@@ -95,6 +96,12 @@ struct vk::FlagTraits<cgpu::Context::Capability>
 		cgpu::Context::Capability::eSurfaceMetal |
 		cgpu::Context::Capability::eSurfaceXcb |
 		cgpu::Context::Capability::eSurfaceWayland;
+};
+
+template<>
+struct magic_enum::customize::enum_range<cgpu::Context::Capability>
+{
+	static constexpr bool is_flags = true;
 };
 
 // NOLINTEND(readability-identifier-naming)

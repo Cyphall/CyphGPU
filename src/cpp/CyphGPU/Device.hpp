@@ -4,6 +4,7 @@
 #include <CyphGPU/fwd.hpp>
 
 #include <boost/optional.hpp>
+#include <magic_enum/magic_enum.hpp>
 #include <mutex>
 #include <shared_mutex>
 #include <vulkan/vulkan.hpp>
@@ -172,6 +173,12 @@ struct vk::FlagTraits<cgpu::Device::Capability>
 		cgpu::Device::Capability::ePageableDeviceLocalMemory |
 		cgpu::Device::Capability::eUnifiedImageLayouts |
 		cgpu::Device::Capability::eRayTracing;
+};
+
+template<>
+struct magic_enum::customize::enum_range<cgpu::Device::Capability>
+{
+	static constexpr bool is_flags = true;
 };
 
 // NOLINTEND(readability-identifier-naming)
