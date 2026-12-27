@@ -233,10 +233,9 @@ void cgpu::Swapchain::createSwapchain()
 		vk::Semaphore semaphore = m_device_session->getHandle().createSemaphore(semaphore_info, nullptr, m_device_session->getDispatcher());
 
 		m_image_data.emplace_back(
-			std::make_unique<Image>(
-				Image::PrivateKey{},
+			Image::createUnique(
 				m_device_session,
-				Image::Desc{
+				{
 					.name = std::move(name),
 					.format = swapchain_info.imageFormat,
 					.extent = {std::bit_cast<glm::uvec2>(swapchain_info.imageExtent), 1},

@@ -12,6 +12,11 @@ cgpu::ImagePtr cgpu::Image::create(const DeviceSessionPtr& device_session, Desc&
 	return std::make_shared<Image>(PrivateKey{}, device_session, std::move(desc));
 }
 
+std::unique_ptr<cgpu::Image> cgpu::Image::createUnique(const DeviceSessionPtr& device_session, Desc&& desc)
+{
+	return std::make_unique<Image>(PrivateKey{}, device_session, std::move(desc));
+}
+
 cgpu::Image::Image(PrivateKey, const DeviceSessionPtr& device_session, Desc&& desc):
 	Resource{Type::eImage},
 	m_device_session{device_session},

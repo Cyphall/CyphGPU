@@ -108,6 +108,12 @@ public:
 	[[nodiscard]]
 	static ImagePtr create(const DeviceSessionPtr& device_session, Desc&& desc);
 
+	/// Used when the image lifetime is tied to another object (e.g. a swapchain).
+	///
+	/// DO NOT USE DIRECTLY.
+	[[nodiscard]]
+	static std::unique_ptr<Image> createUnique(const DeviceSessionPtr& device_session, Desc&& desc);
+
 	explicit Image(PrivateKey, const DeviceSessionPtr& device_session, Desc&& desc);
 
 	Image(const Image&) = delete;
