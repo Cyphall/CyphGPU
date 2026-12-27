@@ -37,7 +37,7 @@ public:
 		eAsyncTransfer,
 	};
 
-	explicit Queue(PrivateKey, DeviceSession& device_session, vk::Queue queue, Type type, uint32_t family, vk::QueueFlags caps, std::string_view name);
+	explicit Queue(PrivateKey, DeviceSession& device_session, vk::Queue queue, Type type, uint32_t family, uint32_t index, vk::QueueFlags caps, std::string_view name);
 
 	Queue(const Queue&) = delete;
 	Queue(Queue&&) = delete;
@@ -55,6 +55,9 @@ public:
 
 	[[nodiscard]]
 	const uint32_t& getFamily() const;
+
+	[[nodiscard]]
+	const uint32_t& getIndex() const;
 
 	[[nodiscard]]
 	const Type& getType() const;
@@ -87,6 +90,7 @@ private:
 
 	Type m_type;
 	uint32_t m_family;
+	uint32_t m_index;
 	vk::QueueFlags m_caps;
 
 	vk::Semaphore m_semaphore{};

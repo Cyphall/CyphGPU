@@ -399,7 +399,7 @@ void cgpu::DeviceSession::createDevice()
 		info.queueIndex = *queue_idx;
 
 		vk::Queue queue = m_handle.getQueue2(info, m_dispatcher);
-		m_queues[std::to_underlying(type)].emplace(Queue::PrivateKey{}, *this, queue, type, *queue_family_idx, queue_families[*queue_family_idx].caps, name);
+		m_queues[std::to_underlying(type)].emplace(Queue::PrivateKey{}, *this, queue, type, *queue_family_idx, *queue_idx, queue_families[*queue_family_idx].caps, name);
 	};
 
 	try_create_queue(Queue::Type::eGraphics, graphics_queue_family_idx, graphics_queue_idx, "Graphics");
