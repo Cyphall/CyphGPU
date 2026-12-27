@@ -127,6 +127,24 @@ public:
 
 	void debugBarrier(DebugBarrierParams&& params);
 
+	struct ManualLayoutTransitionParams
+	{
+		struct Entry
+		{
+			/// Required.
+			ImagePtr image CGPU_REQUIRED;
+			/// Required.
+			vk::ImageLayout src_layout CGPU_REQUIRED;
+			/// Required.
+			vk::ImageLayout dst_layout CGPU_REQUIRED;
+		};
+
+		/// Required
+		std::span<const Entry> entries CGPU_REQUIRED;
+	};
+
+	void manualLayoutTransition(ManualLayoutTransitionParams&& params);
+
 	struct CopyImageToImageParams
 	{
 		struct Range

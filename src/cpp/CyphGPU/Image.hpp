@@ -30,7 +30,7 @@ public:
 			vk::Image image CGPU_REQUIRED;
 			/// Optional. Default: false.
 			///
-			/// true if the image is already in the GENERAL layout.
+			/// true if the image layout is already initialized.
 			bool layout_initialized{false};
 		};
 

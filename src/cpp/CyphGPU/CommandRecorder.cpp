@@ -1005,6 +1005,94 @@ void cgpu::CommandRecorder::debugBarrier(DebugBarrierParams&& params)
 	// cmd.info.pImageMemoryBarriers;
 }
 
+void cgpu::CommandRecorder::manualLayoutTransition(ManualLayoutTransitionParams&& params)
+{
+	COMMAND_PROLOGUE(
+		vk::QueueFlagBits::eCompute |
+		vk::QueueFlagBits::eGraphics |
+		vk::QueueFlagBits::eTransfer |
+		vk::QueueFlagBits::eVideoDecodeKHR |
+		vk::QueueFlagBits::eVideoEncodeKHR
+	)
+
+	detail::BumpVector<vk::ImageMemoryBarrier2> vk_barriers{detail::BumpAllocator{*m_bump_memory}};
+	vk_barriers.reserve(params.entries.size());
+	for (const auto& entry : params.entries)
+	{
+		assert(
+			entry.image->isLayoutInitialized() &&
+			"When using a manual layout transition, the image layout must have already been initialized."
+		);
+
+		vk::ImageMemoryBarrier2& vk_barrier = vk_barriers.emplace_back();
+		vk_barrier.srcStageMask = vk::PipelineStageFlagBits2::eAllCommands;
+		vk_barrier.srcAccessMask = vk::AccessFlagBits2::eMemoryRead | vk::AccessFlagBits2::eMemoryWrite;
+		vk_barrier.dstStageMask = vk::PipelineStageFlagBits2::eAllCommands;
+		vk_barrier.dstAccessMask = vk::AccessFlagBits2::eMemoryRead | vk::AccessFlagBits2::eMemoryWrite;
+		vk_barrier.oldLayout = entry.src_layout;
+		vk_barrier.newLayout = entry.dst_layout;
+		vk_barrier.srcQueueFamilyIndex = vk::QueueFamilyIgnored;
+		vk_barrier.dstQueueFamilyIndex = vk::QueueFamilyIgnored;
+		vk_barrier.image = entry.image->getHandle();
+		vk_barrier.subresourceRange.aspectMask = getAspects(entry.image->getDesc().format);
+		vk_barrier.subresourceRange.baseMipLevel = 0;
+		vk_barrier.subresourceRange.levelCount = vk::RemainingMipLevels;
+		vk_barrier.subresourceRange.baseArrayLayer = 0;
+		vk_barrier.subresourceRange.layerCount = vk::RemainingArrayLayers;
+	}
+
+	if (vk_barriers.empty())
+	{
+		return;
+	}
+
+	struct CmdCallback final : CmdCallbackBase
+	{
+		detail::BumpVector<vk::ImageMemoryBarrier2> barriers;
+		vk::DependencyInfo info;
+
+		explicit CmdCallback(detail::BumpVector<vk::ImageMemoryBarrier2>&& barriers):
+			barriers{std::move(barriers)}
+		{}
+
+		void operator()([[maybe_unused]] const QueuePtr& queue, vk::CommandBuffer cmd_buf, const vk::detail::DispatchLoaderDynamic& dispatcher) override
+		{
+			REGIONED_COMMAND_EXECUTE_BEGIN(manualLayoutTransition)
+
+			{
+				VULKAN_CALL(vkCmdPipelineBarrier2);
+				cmd_buf.pipelineBarrier2(
+					info,
+					dispatcher
+				);
+			}
+
+			REGIONED_COMMAND_EXECUTE_END
+		}
+	};
+
+	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_barriers));
+
+	cmd.info.dependencyFlags = {};
+	cmd.info.memoryBarrierCount = 0;
+	// cmd.info.pMemoryBarriers;
+	cmd.info.bufferMemoryBarrierCount = 0;
+	// cmd.info.pBufferMemoryBarriers;
+	cmd.info.imageMemoryBarrierCount = static_cast<uint32_t>(cmd.barriers.size());
+	cmd.info.pImageMemoryBarriers = cmd.barriers.data();
+
+	for (const auto& entry : params.entries)
+	{
+		addCmdResource(
+			entry.image,
+			{
+				vk::PipelineStageFlagBits2::eAllCommands,
+				vk::AccessFlagBits2::eMemoryRead | vk::AccessFlagBits2::eMemoryWrite,
+			}
+		);
+	}
+}
+
 void cgpu::CommandRecorder::copyImageToImage(CopyImageToImageParams&& params)
 {
 	COMMAND_PROLOGUE(
