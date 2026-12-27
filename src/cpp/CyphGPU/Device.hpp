@@ -10,6 +10,11 @@
 
 namespace cgpu
 {
+using vk::operator|;
+using vk::operator&;
+using vk::operator^;
+using vk::operator~;
+
 namespace detail
 {
 class DynamicFeatureChain;

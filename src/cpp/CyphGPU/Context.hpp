@@ -7,6 +7,11 @@
 
 namespace cgpu
 {
+using vk::operator|;
+using vk::operator&;
+using vk::operator^;
+using vk::operator~;
+
 class ShaderBundle;
 
 class Context final
