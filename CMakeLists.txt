@@ -236,6 +236,7 @@ target_link_libraries(CyphGPU PUBLIC glm::glm)
 
 target_compile_definitions(CyphGPU PUBLIC GLM_ENABLE_EXPERIMENTAL)
 target_compile_definitions(CyphGPU PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE)
+target_compile_definitions(CyphGPU PUBLIC GLM_FORCE_QUAT_DATA_XYZW)
 
 # ---- Dependency: Vulkan-Headers ----
 
