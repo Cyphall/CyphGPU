@@ -29,6 +29,7 @@ class CommandRecorder;
 class PassContext;
 class GraphicsPassContext;
 class ComputePassContext;
+class DynamicFeatureChain;
 
 using ContextPtr = std::shared_ptr<Context>;
 using ContextSessionPtr = std::shared_ptr<ContextSession>;

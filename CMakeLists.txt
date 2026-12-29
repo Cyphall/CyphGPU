@@ -116,7 +116,7 @@ target_sources(CyphGPU PUBLIC FILE_SET HEADERS BASE_DIRS "src/cpp" FILES
 	"src/cpp/CyphGPU/ContextSession.hpp"
 	"src/cpp/CyphGPU/Surface.hpp"
 	"src/cpp/CyphGPU/Device.hpp"
-	"src/cpp/CyphGPU/detail/DynamicFeatureChain.hpp"
+	"src/cpp/CyphGPU/DynamicFeatureChain.hpp"
 	"src/cpp/CyphGPU/DeviceSession.hpp"
 	"src/cpp/CyphGPU/Queue.hpp"
 	"src/cpp/CyphGPU/VertexInputState.hpp"

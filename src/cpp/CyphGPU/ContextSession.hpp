@@ -1,5 +1,6 @@
 #pragma once
 
+#include <CyphGPU/Context.hpp>
 #include <CyphGPU/fwd.hpp>
 #include <CyphGPU/Utils.hpp>
 
@@ -21,6 +22,8 @@ public:
 		uint32_t application_version{0};
 		/// Optional. Default: No layer.
 		std::vector<const char*> enabled_layers{};
+		/// Optional. Default: empty.
+		std::vector<Context::CapabilityDesc> custom_capabilities{};
 	};
 
 	[[nodiscard]]

@@ -2,8 +2,7 @@
 
 #include <CyphGPU/Context.hpp>
 #include <CyphGPU/ContextSession.hpp>
-#include <CyphGPU/detail/DynamicFeatureChain.hpp>
-#include <CyphGPU/Device.hpp>
+#include <CyphGPU/DynamicFeatureChain.hpp>
 #include <CyphGPU/HashExt.hpp>
 #include <CyphGPU/Queue.hpp>
 #include <CyphGPU/Utils.hpp>
@@ -352,17 +351,24 @@ void cgpu::DeviceSession::createDevice()
 	// Prepare features & extensions
 
 	std::unordered_set<const char*, StringHash, StringEqualTo> unique_extensions;
-	detail::DynamicFeatureChain feature_chain;
-	for (Device::Capability capability : magic_enum::enum_values<Device::Capability>())
-	{
-		if (!(m_device->getCapabilities() & capability))
-		{
-			continue;
-		}
+	DynamicFeatureChain feature_chain;
+	auto add_cap_desc = [&](const Device::CapabilityDesc& cap_desc) {
+		unique_extensions.insert(cap_desc.extensions.begin(), cap_desc.extensions.end());
+		cap_desc.feature_callback(feature_chain);
+	};
 
-		auto capability_data = Device::getCapabilityData(capability);
-		unique_extensions.insert(capability_data->extensions.begin(), capability_data->extensions.end());
-		capability_data->feature_callback(feature_chain);
+	for (Device::Capability cap : magic_enum::enum_values<Device::Capability>())
+	{
+		if (m_device->getCapabilities() & cap)
+		{
+			add_cap_desc(*Device::getCapabilityDesc(cap));
+		}
+	}
+
+	for (const Device::CapabilityDesc& custom_cap_desc : m_desc.custom_capabilities)
+	{
+		assert(m_device->supportsCustomCapability(custom_cap_desc));
+		add_cap_desc(custom_cap_desc);
 	}
 
 	std::vector<const char*> extensions{unique_extensions.begin(), unique_extensions.end()};

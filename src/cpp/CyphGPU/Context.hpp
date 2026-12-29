@@ -38,6 +38,11 @@ public:
 
 	using Capabilities = vk::Flags<Capability>;
 
+	struct CapabilityDesc
+	{
+		std::vector<const char*> extensions;
+	};
+
 	static constexpr uint32_t VULKAN_API_VERSION = vk::ApiVersion14;
 
 	[[nodiscard]]
@@ -61,15 +66,13 @@ public:
 	Capabilities getCapabilities() const;
 
 	[[nodiscard]]
+	bool supportsCustomCapability(const CapabilityDesc& cap_desc) const;
+
+	[[nodiscard]]
 	std::vector<std::string> getAvailableLayers() const;
 
 private:
 	friend class ContextSession;
-
-	struct CapabilityData
-	{
-		std::vector<const char*> extensions;
-	};
 
 	Desc m_desc{};
 
@@ -79,7 +82,10 @@ private:
 	Capabilities m_capabilities{};
 
 	[[nodiscard]]
-	static boost::optional<const CapabilityData&> getCapabilityData(Capability capability);
+	static boost::optional<const CapabilityDesc&> getCapabilityDesc(Capability capability);
+
+	[[nodiscard]]
+	bool supportsCapabilityDesc(const CapabilityDesc& cap_desc) const;
 
 	void checkCapabilitySupport();
 };

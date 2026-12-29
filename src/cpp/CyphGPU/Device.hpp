@@ -16,11 +16,6 @@ using vk::operator&;
 using vk::operator^;
 using vk::operator~;
 
-namespace detail
-{
-class DynamicFeatureChain;
-}
-
 class Device final
 {
 	class PrivateKey
@@ -40,6 +35,15 @@ public:
 
 	using Capabilities = vk::Flags<Capability>;
 
+	struct CapabilityDesc
+	{
+		std::vector<const char*> extensions;
+
+		/// Only Vulkan-Core-versioned and extension structs are supported.
+		using FeatureCallback = void(DynamicFeatureChain& chain);
+		FeatureCallback* feature_callback{[](auto...) {}};
+	};
+
 	explicit Device(PrivateKey, ContextSession& context_session, vk::PhysicalDevice physical_device);
 
 	Device(const Device&) = delete;
@@ -56,6 +60,9 @@ public:
 
 	[[nodiscard]]
 	Capabilities getCapabilities() const;
+
+	[[nodiscard]]
+	bool supportsCustomCapability(const CapabilityDesc& cap_desc) const;
 
 	[[nodiscard]]
 	uint32_t getVulkanVersion() const;
@@ -126,14 +133,6 @@ private:
 	friend class ContextSession;
 	friend class DeviceSession;
 
-	struct CapabilityData
-	{
-		std::vector<const char*> extensions;
-
-		using FeatureCallback = void(detail::DynamicFeatureChain& chain);
-		FeatureCallback* feature_callback{};
-	};
-
 	ContextSession* m_context_session;
 
 	vk::PhysicalDevice m_handle;
@@ -154,7 +153,10 @@ private:
 	mutable std::shared_mutex m_properties_mutex{};
 
 	[[nodiscard]]
-	static boost::optional<const CapabilityData&> getCapabilityData(Capability capability);
+	static boost::optional<const CapabilityDesc&> getCapabilityDesc(Capability capability);
+
+	[[nodiscard]]
+	bool supportsCapabilityDesc(const CapabilityDesc& cap_desc) const;
 
 	void checkCapabilitySupport();
 };

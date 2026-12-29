@@ -4,7 +4,7 @@
 #include <vector>
 #include <vulkan/vulkan.hpp>
 
-namespace cgpu::detail
+namespace cgpu
 {
 class DynamicFeatureChain final
 {

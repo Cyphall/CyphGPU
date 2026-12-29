@@ -1,7 +1,7 @@
 #include "Device.hpp"
 
 #include <CyphGPU/Context.hpp>
-#include <CyphGPU/detail/DynamicFeatureChain.hpp>
+#include <CyphGPU/DynamicFeatureChain.hpp>
 #include <CyphGPU/Surface.hpp>
 #include <CyphGPU/Utils.hpp>
 
@@ -44,6 +44,17 @@ const vk::PhysicalDevice& cgpu::Device::getHandle()
 cgpu::Device::Capabilities cgpu::Device::getCapabilities() const
 {
 	return m_capabilities;
+}
+
+bool cgpu::Device::supportsCustomCapability(const CapabilityDesc& cap_desc) const
+{
+	// If core is not supported, nothing is considered supported
+	if (!(m_capabilities & Capability::eCore))
+	{
+		return false;
+	}
+
+	return supportsCapabilityDesc(cap_desc);
 }
 
 uint32_t cgpu::Device::getVulkanVersion() const
@@ -135,9 +146,9 @@ std::optional<vk::CompositeAlphaFlagBitsKHR> cgpu::Device::selectBestAlphaMode(
 	return std::nullopt;
 }
 
-boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapabilityData(Capability capability)
+boost::optional<const cgpu::Device::CapabilityDesc&> cgpu::Device::getCapabilityDesc(Capability capability)
 {
-	static const CapabilityData CORE{
+	static const CapabilityDesc CORE{
 		{
 			vk::KHRShaderUntypedPointersExtensionName,
 			vk::EXTDescriptorHeapExtensionName,
@@ -159,7 +170,7 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 			vk::EXTCalibratedTimestampsExtensionName,
 #endif
 		},
-		[](detail::DynamicFeatureChain& chain) {
+		[](DynamicFeatureChain& chain) {
 			{
 				auto& features = chain.get<vk::PhysicalDeviceFeatures2>().features;
 				// features.robustBufferAccess = vk::True;
@@ -411,13 +422,13 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 		}
 	};
 
-	static const CapabilityData SWAPCHAIN{
+	static const CapabilityDesc SWAPCHAIN{
 		{
 			vk::KHRSwapchainExtensionName,
 			vk::KHRSwapchainMutableFormatExtensionName,
 			vk::KHRSwapchainMaintenance1ExtensionName,
 		},
-		[](detail::DynamicFeatureChain& chain) {
+		[](DynamicFeatureChain& chain) {
 			{
 				auto& features = chain.get<vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR>();
 				features.swapchainMaintenance1 = vk::True;
@@ -425,18 +436,18 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 		}
 	};
 
-	static const CapabilityData MEMORY_BUDGET{
+	static const CapabilityDesc MEMORY_BUDGET{
 		{
 			vk::EXTMemoryBudgetExtensionName,
 		},
-		[](detail::DynamicFeatureChain&) {}
+		[](DynamicFeatureChain&) {}
 	};
 
-	static const CapabilityData MEMORY_PRIORITY{
+	static const CapabilityDesc MEMORY_PRIORITY{
 		{
 			vk::EXTMemoryPriorityExtensionName,
 		},
-		[](detail::DynamicFeatureChain& chain) {
+		[](DynamicFeatureChain& chain) {
 			{
 				auto& features = chain.get<vk::PhysicalDeviceMemoryPriorityFeaturesEXT>();
 				features.memoryPriority = vk::True;
@@ -444,12 +455,12 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 		}
 	};
 
-	static const CapabilityData PAGEABLE_DEVICE_LOCAL_MEMORY{
+	static const CapabilityDesc PAGEABLE_DEVICE_LOCAL_MEMORY{
 		{
 			vk::EXTMemoryPriorityExtensionName,
 			vk::EXTPageableDeviceLocalMemoryExtensionName,
 		},
-		[](detail::DynamicFeatureChain& chain) {
+		[](DynamicFeatureChain& chain) {
 			{
 				auto& features = chain.get<vk::PhysicalDeviceMemoryPriorityFeaturesEXT>();
 				features.memoryPriority = vk::True;
@@ -461,11 +472,11 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 		}
 	};
 
-	static const CapabilityData UNIFIED_IMAGE_LAYOUTS{
+	static const CapabilityDesc UNIFIED_IMAGE_LAYOUTS{
 		{
 			vk::KHRUnifiedImageLayoutsExtensionName,
 		},
-		[](detail::DynamicFeatureChain& chain) {
+		[](DynamicFeatureChain& chain) {
 			{
 				auto& features = chain.get<vk::PhysicalDeviceUnifiedImageLayoutsFeaturesKHR>();
 				features.unifiedImageLayouts = vk::True;
@@ -473,14 +484,14 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 		}
 	};
 
-	static const CapabilityData RAY_TRACING{
+	static const CapabilityDesc RAY_TRACING{
 		{
 			vk::KHRDeferredHostOperationsExtensionName,
 			vk::KHRAccelerationStructureExtensionName,
 			vk::KHRRayQueryExtensionName,
 			vk::KHRRayTracingMaintenance1ExtensionName,
 		},
-		[](detail::DynamicFeatureChain& chain) {
+		[](DynamicFeatureChain& chain) {
 			{
 				auto& features = chain.get<vk::PhysicalDeviceAccelerationStructureFeaturesKHR>();
 				features.accelerationStructure = vk::True;
@@ -509,6 +520,46 @@ boost::optional<const cgpu::Device::CapabilityData&> cgpu::Device::getCapability
 	}
 }
 
+bool cgpu::Device::supportsCapabilityDesc(const CapabilityDesc& cap_desc) const
+{
+	std::unordered_set<std::string, StringHash, StringEqualTo> supported_extensions;
+	for (const vk::ExtensionProperties& extension_properties : m_handle.enumerateDeviceExtensionProperties(nullptr, m_context_session->getDispatcher()))
+	{
+		supported_extensions.emplace(extension_properties.extensionName.data());
+	}
+
+	for (const char* required_extension : cap_desc.extensions)
+	{
+		if (!supported_extensions.contains(required_extension))
+		{
+			return false;
+		}
+	}
+
+	// This will set some features to true but the driver should overwrite that so it's fine
+	DynamicFeatureChain supported_chain;
+	cap_desc.feature_callback(supported_chain);
+	m_handle.getFeatures2(&supported_chain.getHead(), m_context_session->getDispatcher());
+
+	DynamicFeatureChain required_chain;
+	cap_desc.feature_callback(required_chain);
+
+	for (size_t i = 0; i < required_chain.getCount(); i++)
+	{
+		std::span<const vk::Bool32> required_features = required_chain.getBoolArray(i);
+		std::span<const vk::Bool32> supported_features = supported_chain.getBoolArray(i);
+		for (auto [required_feature, supported_feature] : std::views::zip(required_features, supported_features))
+		{
+			if (required_feature && !supported_feature)
+			{
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
 void cgpu::Device::checkCapabilitySupport()
 {
 	// If Vulkan version is not supported, nothing is considered supported
@@ -518,61 +569,18 @@ void cgpu::Device::checkCapabilitySupport()
 		return;
 	}
 
-	std::unordered_set<std::string, StringHash, StringEqualTo> supported_extensions;
-	for (const vk::ExtensionProperties& extension_properties : m_handle.enumerateDeviceExtensionProperties(nullptr, m_context_session->getDispatcher()))
-	{
-		supported_extensions.emplace(extension_properties.extensionName.data());
-	}
-
-	auto is_capability_supported = [&](Capability capability) -> bool {
-		boost::optional<const CapabilityData&> capability_data = getCapabilityData(capability);
-		if (!capability_data)
-		{
-			return false;
-		}
-
-		for (const char* required_extension : capability_data->extensions)
-		{
-			if (!supported_extensions.contains(required_extension))
-			{
-				return false;
-			}
-		}
-
-		// This will set some features to true but the driver should overwrite that so it's fine
-		detail::DynamicFeatureChain supported_chain;
-		capability_data->feature_callback(supported_chain);
-		m_handle.getFeatures2(&supported_chain.getHead(), m_context_session->getDispatcher());
-
-		detail::DynamicFeatureChain required_chain;
-		capability_data->feature_callback(required_chain);
-
-		for (size_t i = 0; i < required_chain.getCount(); i++)
-		{
-			std::span<const vk::Bool32> required_features = required_chain.getBoolArray(i);
-			std::span<const vk::Bool32> supported_features = supported_chain.getBoolArray(i);
-			for (auto [required_feature, supported_feature] : std::views::zip(required_features, supported_features))
-			{
-				if (required_feature && !supported_feature)
-				{
-					return false;
-				}
-			}
-		}
-
-		return true;
-	};
-
 	for (Capability capability : magic_enum::enum_values<Capability>())
 	{
-		if (is_capability_supported(capability))
+		boost::optional<const CapabilityDesc&> cap_desc = getCapabilityDesc(capability);
+		if (cap_desc && supportsCapabilityDesc(*cap_desc))
 		{
 			m_capabilities |= capability;
 		}
-		// If core is not supported, nothing is considered supported
-		else if (capability == Capability::eCore)
-		{
-			return;
-		}
+	}
+
+	// If core is not supported, nothing is considered supported
+	if (!(m_capabilities & Capability::eCore))
+	{
+		m_capabilities = {};
 	}
 }

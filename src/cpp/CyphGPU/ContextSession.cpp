@@ -1,6 +1,5 @@
 #include "ContextSession.hpp"
 
-#include <CyphGPU/Context.hpp>
 #include <CyphGPU/Device.hpp>
 #include <CyphGPU/Utils.hpp>
 
@@ -129,15 +128,22 @@ void cgpu::ContextSession::createInstance()
 	app_info.apiVersion = Context::VULKAN_API_VERSION;
 
 	std::unordered_set<const char*, StringHash, StringEqualTo> unique_extensions;
-	for (Context::Capability capability : magic_enum::enum_values<Context::Capability>())
-	{
-		if (!(m_context->getCapabilities() & capability))
-		{
-			continue;
-		}
+	auto add_cap_desc = [&](const Context::CapabilityDesc& cap_desc) {
+		unique_extensions.insert(cap_desc.extensions.begin(), cap_desc.extensions.end());
+	};
 
-		auto capability_data = Context::getCapabilityData(capability);
-		unique_extensions.insert(capability_data->extensions.begin(), capability_data->extensions.end());
+	for (Context::Capability cap : magic_enum::enum_values<Context::Capability>())
+	{
+		if (m_context->getCapabilities() & cap)
+		{
+			add_cap_desc(*Context::getCapabilityDesc(cap));
+		}
+	}
+
+	for (const Context::CapabilityDesc& custom_cap_desc : m_desc.custom_capabilities)
+	{
+		assert(m_context->supportsCustomCapability(custom_cap_desc));
+		add_cap_desc(custom_cap_desc);
 	}
 
 	std::vector<const char*> extensions{unique_extensions.begin(), unique_extensions.end()};

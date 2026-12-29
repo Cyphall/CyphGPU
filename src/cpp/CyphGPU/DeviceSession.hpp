@@ -1,6 +1,7 @@
 #pragma once
 
 #include <CyphGPU/ComputeShaderState.hpp>
+#include <CyphGPU/Device.hpp>
 #include <CyphGPU/FragmentOutputState.hpp>
 #include <CyphGPU/FragmentShaderState.hpp>
 #include <CyphGPU/fwd.hpp>
@@ -35,6 +36,8 @@ class DeviceSession final : public std::enable_shared_from_this<DeviceSession>
 public:
 	struct Desc
 	{
+		/// Optional. Default: empty.
+		std::vector<Device::CapabilityDesc> custom_capabilities{};
 	};
 
 	static constexpr size_t MAX_QUEUE_COUNT = 3;

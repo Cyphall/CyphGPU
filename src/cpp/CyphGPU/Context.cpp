@@ -48,6 +48,17 @@ cgpu::Context::Capabilities cgpu::Context::getCapabilities() const
 	return m_capabilities;
 }
 
+bool cgpu::Context::supportsCustomCapability(const CapabilityDesc& cap_desc) const
+{
+	// If core is not supported, nothing is considered supported
+	if (!(m_capabilities & Capability::eCore))
+	{
+		return false;
+	}
+
+	return supportsCapabilityDesc(cap_desc);
+}
+
 std::vector<std::string> cgpu::Context::getAvailableLayers() const
 {
 	std::vector<std::string> available_layers;
@@ -58,16 +69,16 @@ std::vector<std::string> cgpu::Context::getAvailableLayers() const
 	return available_layers;
 }
 
-boost::optional<const cgpu::Context::CapabilityData&> cgpu::Context::getCapabilityData(Capability capability)
+boost::optional<const cgpu::Context::CapabilityDesc&> cgpu::Context::getCapabilityDesc(Capability capability)
 {
-	static const CapabilityData CORE{
+	static const CapabilityDesc CORE{
 		{
 			vk::EXTDebugUtilsExtensionName,
 		}
 	};
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
-	static const CapabilityData SURFACE_WIN32{
+	static const CapabilityDesc SURFACE_WIN32{
 		{
 			vk::KHRSurfaceExtensionName,
 			vk::KHRSurfaceMaintenance1ExtensionName,
@@ -79,7 +90,7 @@ boost::optional<const cgpu::Context::CapabilityData&> cgpu::Context::getCapabili
 #endif
 
 #if defined(VK_USE_PLATFORM_METAL_EXT)
-	static const CapabilityData SURFACE_METAL{
+	static const CapabilityDesc SURFACE_METAL{
 		{
 			vk::KHRSurfaceExtensionName,
 			vk::KHRSurfaceMaintenance1ExtensionName,
@@ -91,7 +102,7 @@ boost::optional<const cgpu::Context::CapabilityData&> cgpu::Context::getCapabili
 #endif
 
 #if defined(VK_USE_PLATFORM_XCB_KHR)
-	static const CapabilityData SURFACE_XCB{
+	static const CapabilityDesc SURFACE_XCB{
 		{
 			vk::KHRSurfaceExtensionName,
 			vk::KHRSurfaceMaintenance1ExtensionName,
@@ -103,7 +114,7 @@ boost::optional<const cgpu::Context::CapabilityData&> cgpu::Context::getCapabili
 #endif
 
 #if defined(VK_USE_PLATFORM_WAYLAND_KHR)
-	static const CapabilityData SURFACE_WAYLAND{
+	static const CapabilityDesc SURFACE_WAYLAND{
 		{
 			vk::KHRSurfaceExtensionName,
 			vk::KHRSurfaceMaintenance1ExtensionName,
@@ -141,49 +152,46 @@ boost::optional<const cgpu::Context::CapabilityData&> cgpu::Context::getCapabili
 	}
 }
 
-void cgpu::Context::checkCapabilitySupport()
+bool cgpu::Context::supportsCapabilityDesc(const CapabilityDesc& cap_desc) const
 {
-	// If Vulkan version is not supported, nothing is considered supported
-	uint32_t api_version = vk::enumerateInstanceVersion(m_dispatcher);
-	if (api_version < VULKAN_API_VERSION)
-	{
-		return;
-	}
-
 	std::unordered_set<std::string, StringHash, StringEqualTo> supported_extensions;
 	for (const vk::ExtensionProperties& extension_properties : vk::enumerateInstanceExtensionProperties(nullptr, m_dispatcher))
 	{
 		supported_extensions.emplace(extension_properties.extensionName.data());
 	}
 
-	auto is_capability_supported = [&](Capability capability) -> bool {
-		boost::optional<const CapabilityData&> capability_data = getCapabilityData(capability);
-		if (!capability_data)
+	for (const char* required_extension : cap_desc.extensions)
+	{
+		if (!supported_extensions.contains(required_extension))
 		{
 			return false;
 		}
+	}
 
-		for (const char* required_extension : capability_data->extensions)
-		{
-			if (!supported_extensions.contains(required_extension))
-			{
-				return false;
-			}
-		}
+	return true;
+}
 
-		return true;
-	};
+void cgpu::Context::checkCapabilitySupport()
+{
+	// If the Vulkan version is not supported, nothing is considered supported
+	uint32_t api_version = vk::enumerateInstanceVersion(m_dispatcher);
+	if (api_version < VULKAN_API_VERSION)
+	{
+		return;
+	}
 
 	for (Capability capability : magic_enum::enum_values<Capability>())
 	{
-		if (is_capability_supported(capability))
+		boost::optional<const CapabilityDesc&> cap_desc = getCapabilityDesc(capability);
+		if (cap_desc && supportsCapabilityDesc(*cap_desc))
 		{
 			m_capabilities |= capability;
 		}
-		// If core is not supported, nothing is considered supported
-		else if (capability == Capability::eCore)
-		{
-			return;
-		}
+	}
+
+	// If core is not supported, nothing is considered supported
+	if (!(m_capabilities & Capability::eCore))
+	{
+		m_capabilities = {};
 	}
 }
