@@ -84,6 +84,16 @@ void cgpu::Queue::waitIdle()
 	assert(m_present_payloads.empty());
 }
 
+void cgpu::Queue::lock()
+{
+	m_mutex.lock();
+}
+
+void cgpu::Queue::unlock()
+{
+	m_mutex.unlock();
+}
+
 void cgpu::Queue::createSemaphore()
 {
 	vk::StructureChain<

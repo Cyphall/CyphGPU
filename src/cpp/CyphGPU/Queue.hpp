@@ -67,6 +67,10 @@ public:
 
 	void waitIdle();
 
+	void lock();
+
+	void unlock();
+
 private:
 	friend class DeviceSession;
 	friend class Swapchain;
