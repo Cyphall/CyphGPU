@@ -44,6 +44,7 @@ private:
 
 		~Slot();
 
+		[[nodiscard]]
 		CommandRecorder createRecorder(const QueuePtr& queue);
 
 		[[nodiscard]]
@@ -60,9 +61,14 @@ private:
 		void recycleRecordingMemory();
 		void recycleExecutionMemory();
 
+		[[nodiscard]]
 		vk::CommandBuffer createCommandBuffer(const QueuePtr& queue, vk::CommandBufferLevel level);
 
+		[[nodiscard]]
 		vk::Event createEvent();
+
+		[[nodiscard]]
+		bool isEmpty() const;
 
 	private:
 		struct CommandPoolData

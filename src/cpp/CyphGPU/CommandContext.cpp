@@ -36,6 +36,11 @@ void cgpu::CommandContext::finish()
 {
 	ZoneScoped;
 
+	if (m_current_slot->isEmpty())
+	{
+		return;
+	}
+
 	endSlot();
 	recycleFinishedSlots();
 	beginSlot();
@@ -267,6 +272,32 @@ vk::Event cgpu::CommandContext::Slot::createEvent()
 	m_in_use_events.push_back(event);
 
 	return event;
+}
+
+bool cgpu::CommandContext::Slot::isEmpty() const
+{
+	for (const auto& pool_data : m_pools | std::views::values)
+	{
+		for (const auto& in_use_cmd_bufs : pool_data.in_use_cmd_bufs)
+		{
+			if (!in_use_cmd_bufs.empty())
+			{
+				return false;
+			}
+		}
+	}
+
+	if (!m_in_use_events.empty())
+	{
+		return false;
+	}
+
+	if (!m_used_param_bufs.empty())
+	{
+		return false;
+	}
+
+	return true;
 }
 
 void cgpu::CommandContext::beginSlot()
