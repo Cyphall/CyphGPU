@@ -74,8 +74,8 @@ private:
 		struct CommandPoolData
 		{
 			vk::CommandPool pool;
-			std::array<std::vector<vk::CommandBuffer>, 2> available_cmd_bufs;
-			std::array<std::vector<vk::CommandBuffer>, 2> in_use_cmd_bufs;
+			std::array<std::vector<vk::CommandBuffer>, 2> free_cmd_bufs;
+			std::array<std::vector<vk::CommandBuffer>, 2> used_cmd_bufs;
 		};
 
 		DeviceSessionPtr m_device_session;
@@ -95,14 +95,14 @@ private:
 
 		std::flat_map<vk::Semaphore, uint64_t> m_finished_signals{};
 
-		std::vector<vk::Event> m_available_events{};
-		std::vector<vk::Event> m_in_use_events{};
+		std::vector<vk::Event> m_free_events{};
+		std::vector<vk::Event> m_used_events{};
 	};
 
 	DeviceSessionPtr m_device_session;
 
 	std::shared_ptr<Slot> m_current_slot;
-	std::stack<std::shared_ptr<Slot>> m_available_slots;
+	std::stack<std::shared_ptr<Slot>> m_free_slots;
 	std::vector<std::shared_ptr<Slot>> m_pending_slots;
 
 	void beginSlot();

@@ -65,12 +65,12 @@ cgpu::CommandContext::Slot::~Slot()
 		}
 	}
 
-	for (auto event : m_available_events)
+	for (auto event : m_free_events)
 	{
 		ZoneScopedN("vkDestroyEvent");
 		m_device_session->getHandle().destroyEvent(event, nullptr, m_device_session->getDispatcher());
 	}
-	for (auto event : m_in_use_events)
+	for (auto event : m_used_events)
 	{
 		ZoneScopedN("vkDestroyEvent");
 		m_device_session->getHandle().destroyEvent(event, nullptr, m_device_session->getDispatcher());
@@ -163,33 +163,33 @@ void cgpu::CommandContext::Slot::recycleRecordingMemory()
 
 	for (auto& pool_data : m_pools | std::views::values)
 	{
-		for (auto [available_cmd_bufs, in_use_cmd_bufs] : std::views::zip(pool_data.available_cmd_bufs, pool_data.in_use_cmd_bufs))
+		for (auto [free_cmd_bufs, used_cmd_bufs] : std::views::zip(pool_data.free_cmd_bufs, pool_data.used_cmd_bufs))
 		{
 			// Free cmd bufs that were not used last run
-			if (!available_cmd_bufs.empty())
+			if (!free_cmd_bufs.empty())
 			{
 				{
 					ZoneScopedN("vkFreeCommandBuffers");
-					m_device_session->getHandle().freeCommandBuffers(pool_data.pool, available_cmd_bufs, m_device_session->getDispatcher());
+					m_device_session->getHandle().freeCommandBuffers(pool_data.pool, free_cmd_bufs, m_device_session->getDispatcher());
 				}
-				available_cmd_bufs.clear();
+				free_cmd_bufs.clear();
 			}
 
 			// Recycle last run cmd bufs
-			std::swap(in_use_cmd_bufs, available_cmd_bufs);
+			std::swap(used_cmd_bufs, free_cmd_bufs);
 		}
 	}
 
 	// Free events that were not used last run
-	for (auto event : m_available_events)
+	for (auto event : m_free_events)
 	{
 		ZoneScopedN("vkDestroyEvent");
 		m_device_session->getHandle().destroyEvent(event, nullptr, m_device_session->getDispatcher());
 	}
-	m_available_events.clear();
+	m_free_events.clear();
 
 	// Recycle last run events
-	std::swap(m_in_use_events, m_available_events);
+	std::swap(m_used_events, m_free_events);
 
 	m_num_cmd_rec = 0;
 
@@ -232,7 +232,7 @@ vk::CommandBuffer cgpu::CommandContext::Slot::createCommandBuffer(const QueuePtr
 
 	size_t level_index = std::to_underlying(level);
 
-	if (it->second.available_cmd_bufs[level_index].empty())
+	if (it->second.free_cmd_bufs[level_index].empty())
 	{
 		vk::CommandBufferAllocateInfo info;
 		info.commandPool = it->second.pool;
@@ -241,35 +241,35 @@ vk::CommandBuffer cgpu::CommandContext::Slot::createCommandBuffer(const QueuePtr
 
 		{
 			ZoneScopedN("vkAllocateCommandBuffers");
-			it->second.available_cmd_bufs[level_index].push_back(m_device_session->getHandle().allocateCommandBuffers(info, m_device_session->getDispatcher())[0]);
+			it->second.free_cmd_bufs[level_index].push_back(m_device_session->getHandle().allocateCommandBuffers(info, m_device_session->getDispatcher())[0]);
 		}
 	}
 
-	vk::CommandBuffer cmd_buf = it->second.available_cmd_bufs[level_index].back();
-	it->second.available_cmd_bufs[level_index].pop_back();
+	vk::CommandBuffer cmd_buf = it->second.free_cmd_bufs[level_index].back();
+	it->second.free_cmd_bufs[level_index].pop_back();
 
-	it->second.in_use_cmd_bufs[level_index].push_back(cmd_buf);
+	it->second.used_cmd_bufs[level_index].push_back(cmd_buf);
 
 	return cmd_buf;
 }
 
 vk::Event cgpu::CommandContext::Slot::createEvent()
 {
-	if (m_available_events.empty())
+	if (m_free_events.empty())
 	{
 		vk::EventCreateInfo info;
 		info.flags = vk::EventCreateFlagBits::eDeviceOnly;
 
 		{
 			ZoneScopedN("vkCreateEvent");
-			m_available_events.push_back(m_device_session->getHandle().createEvent(info, nullptr, m_device_session->getDispatcher()));
+			m_free_events.push_back(m_device_session->getHandle().createEvent(info, nullptr, m_device_session->getDispatcher()));
 		}
 	}
 
-	vk::Event event = m_available_events.back();
-	m_available_events.pop_back();
+	vk::Event event = m_free_events.back();
+	m_free_events.pop_back();
 
-	m_in_use_events.push_back(event);
+	m_used_events.push_back(event);
 
 	return event;
 }
@@ -278,16 +278,16 @@ bool cgpu::CommandContext::Slot::isEmpty() const
 {
 	for (const auto& pool_data : m_pools | std::views::values)
 	{
-		for (const auto& in_use_cmd_bufs : pool_data.in_use_cmd_bufs)
+		for (const auto& used_cmd_bufs : pool_data.used_cmd_bufs)
 		{
-			if (!in_use_cmd_bufs.empty())
+			if (!used_cmd_bufs.empty())
 			{
 				return false;
 			}
 		}
 	}
 
-	if (!m_in_use_events.empty())
+	if (!m_used_events.empty())
 	{
 		return false;
 	}
@@ -304,17 +304,17 @@ void cgpu::CommandContext::beginSlot()
 {
 	ZoneScoped;
 
-	if (m_available_slots.empty())
+	if (m_free_slots.empty())
 	{
-		m_available_slots.push(
+		m_free_slots.push(
 			std::make_shared<Slot>(
 				m_device_session
 			)
 		);
 	}
 
-	m_current_slot = std::move(m_available_slots.top());
-	m_available_slots.pop();
+	m_current_slot = std::move(m_free_slots.top());
+	m_free_slots.pop();
 }
 
 void cgpu::CommandContext::endSlot()
@@ -326,7 +326,7 @@ void cgpu::CommandContext::endSlot()
 	if (m_current_slot->getFinishedSignals().empty())
 	{
 		m_current_slot->recycleExecutionMemory();
-		m_available_slots.push(std::move(m_current_slot));
+		m_free_slots.push(std::move(m_current_slot));
 	}
 	else
 	{
@@ -358,7 +358,7 @@ void cgpu::CommandContext::recycleFinishedSlots()
 			if (finished)
 			{
 				slot->recycleExecutionMemory();
-				m_available_slots.push(std::move(slot));
+				m_free_slots.push(std::move(slot));
 			}
 
 			return finished;
