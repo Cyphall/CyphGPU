@@ -17,7 +17,7 @@ A GPU computing and rendering library (RHI) over modern Vulkan.
 * Built-in Tracy CPU & GPU integration
 * Built-in ImGui rendering backend
 
-## Build & Install
+## Build
 
 CyphGPU supports Windows and Linux.
 
@@ -36,10 +36,6 @@ CyphGPU supports Windows and Linux.
 ### Steps:
 
 ```bash
-# To build (required)
 cmake --preset [PRESET_NAME]
 cmake --build --preset [PRESET_NAME] --target CyphGPU # or CyphGPU_sample
-
-# To install (optional)
-cmake --build --preset [PRESET_NAME] --target install
 ```
