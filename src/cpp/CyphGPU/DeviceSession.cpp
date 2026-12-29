@@ -353,7 +353,7 @@ void cgpu::DeviceSession::createDevice()
 	std::unordered_set<const char*, StringHash, StringEqualTo> unique_extensions;
 	DynamicFeatureChain feature_chain;
 	auto add_cap_desc = [&](const Device::CapabilityDesc& cap_desc) {
-		unique_extensions.insert(cap_desc.extensions.begin(), cap_desc.extensions.end());
+		unique_extensions.insert_range(cap_desc.extensions | std::views::transform([](const auto& ext) { return ext.c_str(); }));
 		cap_desc.feature_callback(feature_chain);
 	};
 

@@ -528,7 +528,7 @@ bool cgpu::Device::supportsCapabilityDesc(const CapabilityDesc& cap_desc) const
 		supported_extensions.emplace(extension_properties.extensionName.data());
 	}
 
-	for (const char* required_extension : cap_desc.extensions)
+	for (const auto& required_extension : cap_desc.extensions)
 	{
 		if (!supported_extensions.contains(required_extension))
 		{

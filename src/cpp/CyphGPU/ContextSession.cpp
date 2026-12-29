@@ -6,6 +6,7 @@
 #include <cassert>
 #include <cstdlib>
 #include <magic_enum/magic_enum.hpp>
+#include <ranges>
 #include <spdlog/spdlog.h>
 #include <unordered_set>
 
@@ -129,7 +130,7 @@ void cgpu::ContextSession::createInstance()
 
 	std::unordered_set<const char*, StringHash, StringEqualTo> unique_extensions;
 	auto add_cap_desc = [&](const Context::CapabilityDesc& cap_desc) {
-		unique_extensions.insert(cap_desc.extensions.begin(), cap_desc.extensions.end());
+		unique_extensions.insert_range(cap_desc.extensions | std::views::transform([](const auto& ext) { return ext.c_str(); }));
 	};
 
 	for (Context::Capability cap : magic_enum::enum_values<Context::Capability>())

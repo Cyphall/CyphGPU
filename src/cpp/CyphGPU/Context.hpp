@@ -40,7 +40,7 @@ public:
 
 	struct CapabilityDesc
 	{
-		std::vector<const char*> extensions;
+		std::vector<std::string> extensions;
 	};
 
 	static constexpr uint32_t VULKAN_API_VERSION = vk::ApiVersion14;

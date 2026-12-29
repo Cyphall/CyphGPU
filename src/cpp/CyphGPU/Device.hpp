@@ -37,7 +37,7 @@ public:
 
 	struct CapabilityDesc
 	{
-		std::vector<const char*> extensions;
+		std::vector<std::string> extensions;
 
 		/// Only Vulkan-Core-versioned and extension structs are supported.
 		using FeatureCallback = void(DynamicFeatureChain& chain);
