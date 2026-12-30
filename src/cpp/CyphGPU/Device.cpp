@@ -160,7 +160,6 @@ boost::optional<const cgpu::Device::CapabilityDesc&> cgpu::Device::getCapability
 			vk::KHRWorkgroupMemoryExplicitLayoutExtensionName,
 			vk::KHRShaderRelaxedExtendedInstructionExtensionName,
 			vk::KHRShaderQuadControlExtensionName,
-			vk::EXTShaderReplicatedCompositesExtensionName,
 			vk::KHRMaintenance7ExtensionName,
 			vk::KHRMaintenance8ExtensionName,
 			vk::KHRMaintenance9ExtensionName,
@@ -388,11 +387,6 @@ boost::optional<const cgpu::Device::CapabilityDesc&> cgpu::Device::getCapability
 			{
 				auto& features = chain.get<vk::PhysicalDeviceShaderQuadControlFeaturesKHR>();
 				features.shaderQuadControl = vk::True;
-			}
-
-			{
-				auto& features = chain.get<vk::PhysicalDeviceShaderReplicatedCompositesFeaturesEXT>();
-				features.shaderReplicatedComposites = vk::True;
 			}
 
 			{
