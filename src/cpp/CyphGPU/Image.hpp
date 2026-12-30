@@ -153,7 +153,6 @@ public:
 
 private:
 	friend class CommandRecorder;
-	friend class Swapchain;
 
 	struct SampledDescriptorInfo
 	{

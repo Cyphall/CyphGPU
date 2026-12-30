@@ -2,7 +2,7 @@
 
 void cgpu::Resource::makeImmutable()
 {
-	lock();
+	std::unique_lock lock{*this};
 
 	assert(!m_immutable.load() && "This resource is already immutable.");
 	assert(m_layout_initialized && "Images must have their layout initialized before being made immutable.");
@@ -10,8 +10,6 @@ void cgpu::Resource::makeImmutable()
 	m_read_signals.clear();
 
 	m_immutable.store(true, std::memory_order_release);
-
-	unlock();
 }
 
 bool cgpu::Resource::isImmutable() const

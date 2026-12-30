@@ -12,6 +12,12 @@ namespace cgpu
 class Resource
 {
 public:
+	enum class Type : uint8_t
+	{
+		eImage,
+		eBuffer,
+	};
+
 	virtual ~Resource() = default;
 
 	Resource(const Resource&) = delete;
@@ -24,16 +30,8 @@ public:
 
 	bool isImmutable() const;
 
-protected:
-	friend class CommandRecorder;
-
-	enum class Type : uint8_t
-	{
-		eImage,
-		eBuffer,
-	};
-
-	explicit Resource(Type type);
+	// --- Internal APIs ---
+	// You probably don't want to touch this.
 
 	[[nodiscard]]
 	const std::flat_map<vk::Semaphore, uint64_t>& getReadSignals() const;
@@ -58,6 +56,10 @@ protected:
 	bool isLayoutInitialized() const;
 
 	void setLayoutInitialized(bool init);
+
+protected:
+
+	explicit Resource(Type type);
 
 private:
 	Type m_type;
