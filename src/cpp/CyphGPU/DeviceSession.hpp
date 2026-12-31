@@ -67,10 +67,14 @@ public:
 	[[nodiscard]]
 	const vk::Device& getHandle();
 
-	/// Graphics queue is always valid.
+	/// Graphics queue always exists.
 	/// Async compute and async transfer queues may not exist.
 	[[nodiscard]]
 	std::optional<QueuePtr> tryGetQueue(Queue::Type type) const;
+
+	/// Helper that returns the desired queue if present, or the graphics queue otherwise.
+	[[nodiscard]]
+	QueuePtr getBestQueue(Queue::Type type) const;
 
 	/// Must be called when trying to destroy this DeviceSession due to
 	/// unavoidable device->queue->payload_objects->device cyclic dependencies.

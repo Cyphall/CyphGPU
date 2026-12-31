@@ -190,6 +190,15 @@ std::optional<cgpu::QueuePtr> cgpu::DeviceSession::tryGetQueue(Queue::Type type)
 	return {{shared_from_this(), &*queue}};
 }
 
+cgpu::QueuePtr cgpu::DeviceSession::getBestQueue(Queue::Type type) const
+{
+	auto queue = tryGetQueue(type);
+	if (!queue)
+		queue = tryGetQueue(Queue::Type::eGraphics);
+
+	return *queue;
+}
+
 void cgpu::DeviceSession::waitIdle()
 {
 	for (auto& queue : m_queues)

@@ -323,7 +323,7 @@ int main()
 		rotation += 4.0f;
 
 		{
-			cgpu::CommandRecorder cmd_rec = cmd_ctx.createRecorder(*device_session->tryGetQueue(cgpu::Queue::Type::eGraphics));
+			cgpu::CommandRecorder cmd_rec = cmd_ctx.createRecorder(device_session->getBestQueue(cgpu::Queue::Type::eGraphics));
 
 			if (!texture)
 			{

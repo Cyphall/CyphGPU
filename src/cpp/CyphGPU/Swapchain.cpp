@@ -24,7 +24,8 @@ cgpu::Swapchain::Swapchain(PrivateKey, const DeviceSessionPtr& device_session, c
 	m_device_session{device_session},
 	m_surface{surface},
 	m_desc{std::move(desc)},
-	m_queue{*m_device_session->tryGetQueue(Queue::Type::eGraphics)}
+	m_queue{m_device_session->getBestQueue(Queue::Type::eGraphics)
+}
 {
 	assert(
 		m_device_session->getDevice()->getCapabilities() & Device::Capability::eSwapchain &&
