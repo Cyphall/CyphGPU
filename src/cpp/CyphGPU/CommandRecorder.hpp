@@ -551,8 +551,6 @@ protected:
 	{
 		detail::BumpUniquePtr<CmdCallbackBase> callback;
 
-		bool is_stageful{};
-
 		detail::BumpDenseUnorderedMap<Resource*, AccessPoints> referenced_resources;
 
 		explicit Cmd(detail::BumpMemoryResource& bump_memory):
@@ -611,10 +609,9 @@ protected:
 	requires(std::derived_from<T, cgpu::Resource>)
 	void addCmdResource(const std::shared_ptr<T>& resource, AccessPoints access_point);
 
-	/// If is_stageful is false, the cmd will not be taken into account when deciding between event vs barrier
 	template<class TCallback, class... TArgs>
 	requires(std::derived_from<TCallback, cgpu::CommandRecorder::CmdCallbackBase>)
-	TCallback& addCmd(bool is_stageful, TArgs&&... args);
+	TCallback& addCmd(TArgs&&... args);
 
 	vk::DeviceAddress writeParameters(
 		const void* data,

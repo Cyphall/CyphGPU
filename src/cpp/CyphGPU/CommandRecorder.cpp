@@ -339,7 +339,7 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 	struct LastResourceAccess
 	{
 		uint32_t cmd_idx{INVALID_IDX};
-		uint32_t cmd_stageful_index{};
+		uint32_t cmd_resourceful_index{};
 		AccessPoints access_points{};
 
 		operator bool() const // NOLINT(*-explicit-constructor)
@@ -414,13 +414,13 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 		cmd_syncs.resize(m_containers->cmd_list.size());
 		deps.reserve(m_containers->cmd_list.size());
 		barriers.reserve(m_num_resource_barriers);
-		uint32_t next_cmd_stageful_idx = 0;
+		uint32_t next_cmd_resourceful_idx = 0;
 		for (auto [cmd_idx, cmd] : std::views::enumerate(m_containers->cmd_list))
 		{
-			uint32_t cmd_stageful_index = next_cmd_stageful_idx;
-			if (cmd.is_stageful)
+			uint32_t cmd_resourceful_index = next_cmd_resourceful_idx;
+			if (!cmd.referenced_resources.empty())
 			{
-				next_cmd_stageful_idx++;
+				next_cmd_resourceful_idx++;
 			}
 
 			cmd_syncs[cmd_idx].dep_begin = static_cast<uint32_t>(deps.size());
@@ -438,7 +438,7 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 
 					global_resource_access.reads_since_last_write = {
 						.cmd_idx = static_cast<uint32_t>(cmd_idx),
-						.cmd_stageful_index = cmd_stageful_index,
+						.cmd_resourceful_index = cmd_resourceful_index,
 						.access_points = global_resource_access.reads_since_last_write.access_points | access_point,
 					};
 				}
@@ -457,7 +457,7 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 
 					global_resource_access.last_write = {
 						.cmd_idx = static_cast<uint32_t>(cmd_idx),
-						.cmd_stageful_index = cmd_stageful_index,
+						.cmd_resourceful_index = cmd_resourceful_index,
 						.access_points = access_point,
 					};
 				}
@@ -476,9 +476,9 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 							.dep_cmd_idx = dep_resource_access.cmd_idx,
 						});
 
-						// If unrelated stageful commands are present between the two, use events instead of barriers
-						uint64_t num_stageful_cmds_between = cmd_stageful_index - dep_resource_access.cmd_stageful_index - 1;
-						if (events_supported && num_stageful_cmds_between > 0)
+						// If unrelated resourceful commands are present between the two, use events instead of barriers
+						uint64_t num_resourceful_cmds_between = cmd_resourceful_index - dep_resource_access.cmd_resourceful_index - 1;
+						if (events_supported && num_resourceful_cmds_between > 0)
 						{
 							dep_cmd_sync.signal.event_idx = static_cast<uint32_t>(events.size());
 
@@ -989,7 +989,7 @@ void cgpu::CommandRecorder::debugBarrier(DebugBarrierParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(false);
+	auto& cmd = addCmd<CmdCallback>();
 
 	cmd.barrier.srcStageMask = params.src_stages;
 	cmd.barrier.srcAccessMask = params.src_accesses;
@@ -1071,7 +1071,7 @@ void cgpu::CommandRecorder::manualLayoutTransition(ManualLayoutTransitionParams&
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_barriers));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_barriers));
 
 	cmd.info.dependencyFlags = {};
 	cmd.info.memoryBarrierCount = 0;
@@ -1164,7 +1164,7 @@ void cgpu::CommandRecorder::copyImageToImage(CopyImageToImageParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_regions));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_regions));
 	cmd.info.srcImage = params.src_image->getHandle();
 	cmd.info.srcImageLayout = vk::ImageLayout::eGeneral;
 	cmd.info.dstImage = params.dst_image->getHandle();
@@ -1255,7 +1255,7 @@ void cgpu::CommandRecorder::copyBufferToImage(CopyBufferToImageParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_regions));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_regions));
 	cmd.info.image = params.dst_image->getHandle();
 	cmd.info.regionCount = static_cast<uint32_t>(cmd.regions.size());
 	cmd.info.pRegions = cmd.regions.data();
@@ -1342,7 +1342,7 @@ void cgpu::CommandRecorder::copyImageToBuffer(CopyImageToBufferParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_regions));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_regions));
 	cmd.info.image = params.src_image->getHandle();
 	cmd.info.regionCount = static_cast<uint32_t>(cmd.regions.size());
 	cmd.info.pRegions = cmd.regions.data();
@@ -1422,7 +1422,7 @@ void cgpu::CommandRecorder::copyBufferToBuffer(CopyBufferToBufferParams&& params
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_regions));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_regions));
 	cmd.info.regionCount = static_cast<uint32_t>(cmd.regions.size());
 	cmd.info.pRegions = cmd.regions.data();
 
@@ -1495,7 +1495,7 @@ void cgpu::CommandRecorder::clearColorImage(ClearColorImageParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_ranges));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_ranges));
 	cmd.image = params.image->getHandle();
 	cmd.color_value = std::visit(
 		Overloaded{
@@ -1592,7 +1592,7 @@ void cgpu::CommandRecorder::computePass(ComputePassParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, *m_bump_memory);
+	auto& cmd = addCmd<CmdCallback>(*m_bump_memory);
 
 	ComputePassContext ctx{*this, cmd.dispatch_cmds};
 	params.callback(ctx);
@@ -1631,7 +1631,7 @@ void cgpu::CommandRecorder::buildBLAS(BLASParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true);
+	auto& cmd = addCmd<CmdCallback>();
 
 	auto vertex_range = std::get<0>(resolveRange(params.vertex_buffer.buffer, params.vertex_buffer.range));
 
@@ -1742,7 +1742,7 @@ void cgpu::CommandRecorder::buildTLAS(TLASParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true);
+	auto& cmd = addCmd<CmdCallback>();
 
 	detail::BumpDenseUnorderedSet<BLASPtr> referenced_blases{detail::BumpAllocator{*m_bump_memory}};
 	cgpu::Range<vk::DeviceSize> instance_range;
@@ -1896,7 +1896,7 @@ void cgpu::CommandRecorder::clearDepthStencilImage(ClearDepthStencilImageParams&
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_ranges));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_ranges));
 	cmd.image = params.image->getHandle();
 	cmd.depth_stencil_value = vk::ClearDepthStencilValue{
 		.depth = params.depth_value.value_or(0.0f),
@@ -1979,7 +1979,7 @@ void cgpu::CommandRecorder::blit(BlitParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_regions));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_regions));
 	cmd.info.srcImage = params.src_image->getHandle();
 	cmd.info.srcImageLayout = vk::ImageLayout::eGeneral;
 	cmd.info.dstImage = params.dst_image->getHandle();
@@ -2256,7 +2256,7 @@ void cgpu::CommandRecorder::graphicsPass(GraphicsPassParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true);
+	auto& cmd = addCmd<CmdCallback>();
 
 	// With auto sync, we need to record which resources are used during the
 	// pass callback and then inject the barrier before the pass is executed.
@@ -2515,7 +2515,7 @@ void cgpu::CommandRecorder::resolve(ResolveParams&& params)
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(true, std::move(vk_regions));
+	auto& cmd = addCmd<CmdCallback>(std::move(vk_regions));
 
 	auto& resolve_info = cmd.chain.get<vk::ResolveImageInfo2>();
 	resolve_info.srcImage = params.src_image->getHandle();
@@ -2606,7 +2606,6 @@ void cgpu::CommandRecorder::addCmdResource(const std::shared_ptr<T>& resource, A
 	}
 
 	auto& curr_cmd = m_containers->cmd_list.back();
-	assert(curr_cmd.is_stageful && "Commands referencing resources must be stageful.");
 	auto [cmd_it, cmd_inserted] = curr_cmd.referenced_resources.try_emplace(resource.get(), access_point);
 	if (cmd_inserted)
 	{
@@ -2639,11 +2638,10 @@ template void cgpu::CommandRecorder::addCmdResource<cgpu::Buffer>(const std::sha
 
 template<class TCallback, class... TArgs>
 requires(std::derived_from<TCallback, cgpu::CommandRecorder::CmdCallbackBase>)
-TCallback& cgpu::CommandRecorder::addCmd(bool is_stageful, TArgs&&... args)
+TCallback& cgpu::CommandRecorder::addCmd(TArgs&&... args)
 {
 	Cmd& cmd = m_containers->cmd_list.emplace_back(*m_bump_memory);
 	cmd.callback = detail::makeBumpUnique<TCallback>(*m_bump_memory, std::forward<TArgs>(args)...);
-	cmd.is_stageful = is_stageful;
 
 	return static_cast<TCallback&>(*cmd.callback);
 }
@@ -2690,7 +2688,7 @@ void cgpu::CommandRecorder::beginDebugRegion(std::string_view name, glm::vec4 co
 		}
 	};
 
-	auto& cmd = addCmd<CmdCallback>(false, name);
+	auto& cmd = addCmd<CmdCallback>(name);
 	cmd.info.pLabelName = cmd.name.c_str();
 	std::memcpy(cmd.info.color.data(), glm::value_ptr(color), sizeof(glm::vec4));
 }
@@ -2717,7 +2715,7 @@ void cgpu::CommandRecorder::endDebugRegion()
 		}
 	};
 
-	addCmd<CmdCallback>(false);
+	addCmd<CmdCallback>();
 }
 
 cgpu::ScopedDebugRegion::ScopedDebugRegion(CommandRecorder& rec, std::string_view name, glm::vec4 color):
