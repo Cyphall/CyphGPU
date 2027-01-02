@@ -515,6 +515,30 @@ public:
 
 	void resolve(ResolveParams&& params);
 
+	struct CustomCommandParams
+	{
+		struct ResourceAccess
+		{
+			/// Required.
+			ResourcePtr resource CGPU_REQUIRED;
+			/// Required.
+			vk::PipelineStageFlags2 stages CGPU_REQUIRED;
+			/// Required.
+			vk::AccessFlags2 accesses CGPU_REQUIRED;
+		};
+
+		/// Required.
+		///
+		/// Called when commands are recorded during CommandRecorder::submit().
+		std::function<void(vk::CommandBuffer, const vk::detail::DispatchLoaderDynamic&)> user_callback CGPU_REQUIRED;
+		/// Optional. Default: empty.
+		std::span<const ResourceAccess> resource_accesses{};
+		/// Optional. Default: empty.
+		std::span<const std::shared_ptr<void>> non_resource_accesses{};
+	};
+
+	void customCommand(CustomCommandParams&& params);
+
 protected:
 	friend class ScopedDebugRegion;
 	friend class GraphicsPassContext;
@@ -545,6 +569,9 @@ protected:
 		virtual ~CmdCallbackBase() = default;
 
 		virtual void operator()(const QueuePtr& queue, vk::CommandBuffer cmd_buf, const vk::detail::DispatchLoaderDynamic& dispatcher) = 0;
+
+		[[nodiscard]]
+		virtual bool mayAlterDescriptorBindings();
 	};
 
 	struct Cmd

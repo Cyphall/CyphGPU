@@ -615,24 +615,28 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 		);
 	}
 
-	if (m_queue->getCapabilities() & (vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute))
-	{
+	auto bind_heaps = [&] {
+		if (m_queue->getCapabilities() & (vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute))
 		{
-			VULKAN_CALL(vkCmdBindResourceHeapEXT);
-			cmd_buf.bindResourceHeapEXT(
-				m_slot->getDeviceSession()->getResourceBindHeapInfo(),
-				*m_dispatcher
-			);
-		}
+			{
+				VULKAN_CALL(vkCmdBindResourceHeapEXT);
+				cmd_buf.bindResourceHeapEXT(
+					m_slot->getDeviceSession()->getResourceBindHeapInfo(),
+					*m_dispatcher
+				);
+			}
 
-		{
-			VULKAN_CALL(vkCmdBindSamplerHeapEXT);
-			cmd_buf.bindSamplerHeapEXT(
-				m_slot->getDeviceSession()->getSamplerBindHeapInfo(),
-				*m_dispatcher
-			);
+			{
+				VULKAN_CALL(vkCmdBindSamplerHeapEXT);
+				cmd_buf.bindSamplerHeapEXT(
+					m_slot->getDeviceSession()->getSamplerBindHeapInfo(),
+					*m_dispatcher
+				);
+			}
 		}
-	}
+	};
+
+	bind_heaps();
 
 	auto barriers_to_vk =
 		[&](
@@ -800,6 +804,12 @@ cgpu::CommandRecorder::SubmitHandle cgpu::CommandRecorder::submit()
 
 			// Execute command
 			(*cmd.callback)(m_queue, cmd_buf, *m_dispatcher);
+
+			// Rebind heaps if needed
+			if (cmd.callback->mayAlterDescriptorBindings())
+			{
+				bind_heaps();
+			}
 
 			// Signal event
 			const auto& cmd_sync = cmd_syncs[cmd_idx];
@@ -2561,6 +2571,65 @@ void cgpu::CommandRecorder::resolve(ResolveParams&& params)
 			vk::AccessFlagBits2::eTransferWrite,
 		}
 	);
+}
+
+void cgpu::CommandRecorder::customCommand(CustomCommandParams&& params)
+{
+	COMMAND_PROLOGUE(
+		vk::QueueFlagBits::eGraphics |
+		vk::QueueFlagBits::eCompute |
+		vk::QueueFlagBits::eTransfer |
+		vk::QueueFlagBits::eVideoDecodeKHR |
+		vk::QueueFlagBits::eVideoEncodeKHR |
+		vk::QueueFlagBits::eOpticalFlowNV |
+		vk::QueueFlagBits::eDataGraphARM
+	)
+
+	assert(params.user_callback);
+
+	struct CmdCallback final : CmdCallbackBase
+	{
+		std::function<void(vk::CommandBuffer, const vk::detail::DispatchLoaderDynamic&)> user_callback;
+
+		void operator()([[maybe_unused]] const QueuePtr& queue, vk::CommandBuffer cmd_buf, const vk::detail::DispatchLoaderDynamic& dispatcher) override
+		{
+			REGIONED_COMMAND_EXECUTE_BEGIN(customCommand)
+
+			user_callback(cmd_buf, dispatcher);
+
+			REGIONED_COMMAND_EXECUTE_END
+		}
+
+		[[nodiscard]]
+		bool mayAlterDescriptorBindings() override
+		{
+			return true;
+		}
+	};
+
+	auto& cmd = addCmd<CmdCallback>();
+	cmd.user_callback = std::move(params.user_callback);
+
+	for (const auto& resource_access : params.resource_accesses)
+	{
+		addCmdResource(
+			resource_access.resource,
+			{
+				resource_access.stages,
+				resource_access.accesses,
+			}
+		);
+	}
+
+	for (const auto& object : params.non_resource_accesses)
+	{
+		addReferencedObject(object);
+	}
+}
+
+bool cgpu::CommandRecorder::CmdCallbackBase::mayAlterDescriptorBindings()
+{
+	return false;
 }
 
 // NOLINTEND(*-rvalue-reference-param-not-moved)
