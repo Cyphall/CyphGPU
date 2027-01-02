@@ -530,23 +530,26 @@ bool cgpu::Device::supportsCapabilityDesc(const CapabilityDesc& cap_desc) const
 		}
 	}
 
-	// This will set some features to true but the driver should overwrite that so it's fine
-	DynamicFeatureChain supported_chain;
-	cap_desc.feature_callback(supported_chain);
-	m_handle.getFeatures2(&supported_chain.getHead(), m_context_session->getDispatcher());
-
-	DynamicFeatureChain required_chain;
-	cap_desc.feature_callback(required_chain);
-
-	for (size_t i = 0; i < required_chain.getCount(); i++)
+	if (cap_desc.feature_callback)
 	{
-		std::span<const vk::Bool32> required_features = required_chain.getBoolArray(i);
-		std::span<const vk::Bool32> supported_features = supported_chain.getBoolArray(i);
-		for (auto [required_feature, supported_feature] : std::views::zip(required_features, supported_features))
+		// This will set requested features to true but the driver should overwrite them so it's fine
+		DynamicFeatureChain supported_chain;
+		cap_desc.feature_callback(supported_chain);
+		m_handle.getFeatures2(&supported_chain.getHead(), m_context_session->getDispatcher());
+
+		DynamicFeatureChain required_chain;
+		cap_desc.feature_callback(required_chain);
+
+		for (size_t i = 0; i < required_chain.getCount(); i++)
 		{
-			if (required_feature && !supported_feature)
+			std::span<const vk::Bool32> required_features = required_chain.getBoolArray(i);
+			std::span<const vk::Bool32> supported_features = supported_chain.getBoolArray(i);
+			for (auto [required_feature, supported_feature] : std::views::zip(required_features, supported_features))
 			{
-				return false;
+				if (required_feature && !supported_feature)
+				{
+					return false;
+				}
 			}
 		}
 	}

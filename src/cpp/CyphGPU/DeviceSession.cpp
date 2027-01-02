@@ -194,7 +194,9 @@ cgpu::QueuePtr cgpu::DeviceSession::getBestQueue(Queue::Type type) const
 {
 	auto queue = tryGetQueue(type);
 	if (!queue)
+	{
 		queue = tryGetQueue(Queue::Type::eGraphics);
+	}
 
 	return *queue;
 }
@@ -363,7 +365,10 @@ void cgpu::DeviceSession::createDevice()
 	DynamicFeatureChain feature_chain;
 	auto add_cap_desc = [&](const Device::CapabilityDesc& cap_desc) {
 		unique_extensions.insert_range(cap_desc.extensions | std::views::transform([](const auto& ext) { return ext.c_str(); }));
-		cap_desc.feature_callback(feature_chain);
+		if (cap_desc.feature_callback)
+		{
+			cap_desc.feature_callback(feature_chain);
+		}
 	};
 
 	for (Device::Capability cap : magic_enum::enum_values<Device::Capability>())

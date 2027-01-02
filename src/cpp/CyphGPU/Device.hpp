@@ -40,8 +40,7 @@ public:
 		std::vector<std::string> extensions;
 
 		/// Only Vulkan-Core-versioned and extension structs are supported.
-		using FeatureCallback = void(DynamicFeatureChain& chain);
-		FeatureCallback* feature_callback{[](auto...) {}};
+		std::function<void(DynamicFeatureChain&)> feature_callback;
 	};
 
 	explicit Device(PrivateKey, ContextSession& context_session, vk::PhysicalDevice physical_device);
