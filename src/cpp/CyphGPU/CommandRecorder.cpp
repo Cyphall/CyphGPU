@@ -70,7 +70,9 @@ constexpr bool hasWriteAccesses(vk::AccessFlags2 accesses)
 		vk::AccessFlagBits2::eCommandPreprocessWriteEXT |
 		vk::AccessFlagBits2::eAccelerationStructureWriteKHR |
 		vk::AccessFlagBits2::eMicromapWriteEXT |
-		vk::AccessFlagBits2::eOpticalFlowWriteNV;
+		vk::AccessFlagBits2::eOpticalFlowWriteNV |
+		vk::AccessFlagBits2::eDataGraphWriteARM |
+		vk::AccessFlagBits2::eMemoryDecompressionWriteEXT;
 
 	return static_cast<bool>(accesses & write_accesses);
 }
